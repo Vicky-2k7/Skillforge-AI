@@ -1,5 +1,6 @@
-import { ArrowLeft, BookOpen, Sparkles } from "lucide-react";
+import { ArrowLeft, BookOpen } from "lucide-react";
 import { Link, Outlet } from "react-router-dom";
+import { BrandMark } from "@/components/brand/BrandMark";
 
 const principles = [
   "Learn from the material you already trust.",
@@ -12,11 +13,11 @@ export function AuthLayout() {
     <div className="flex min-h-screen flex-col bg-canvas px-4 py-5 text-foreground sm:px-6 sm:py-7">
       <div className="mx-auto flex w-full max-w-6xl flex-1 items-center">
         <div className="grid w-full overflow-hidden rounded-2xl border border-border bg-surface shadow-panel lg:min-h-[680px] lg:grid-cols-[1.03fr_0.97fr]">
-          <aside className="relative hidden flex-col justify-between border-r border-border bg-[#0e151d] p-10 lg:flex xl:p-14">
+          <aside className="relative hidden flex-col justify-between border-r border-border bg-canvas p-10 lg:flex xl:p-14">
             <div>
               <div className="inline-flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary-soft">
-                  <Sparkles aria-hidden="true" className="h-[18px] w-[18px]" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-primary/10">
+                  <BrandMark label={null} className="h-[22px] w-[22px] text-foreground" />
                 </div>
                 <div>
                   <p className="font-heading text-sm font-bold text-foreground">SkillForge AI</p>
@@ -63,8 +64,8 @@ export function AuthLayout() {
                 Back to workspace
               </Link>
               <div className="flex items-center gap-2 lg:hidden">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary-soft">
-                  <Sparkles aria-hidden="true" className="h-3.5 w-3.5" />
+                <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-primary/20 bg-primary/10">
+                  <BrandMark label={null} className="h-4 w-4 text-foreground" />
                 </div>
                 <span className="font-heading text-xs font-bold">SkillForge AI</span>
               </div>

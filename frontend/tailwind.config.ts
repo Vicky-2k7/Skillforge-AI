@@ -19,8 +19,12 @@ const config: Config = {
         primary: {
           DEFAULT: "rgb(var(--accent-primary-rgb) / <alpha-value>)",
           hover: "rgb(var(--accent-primary-hover-rgb) / <alpha-value>)",
-          foreground: "var(--text-primary)",
+          foreground: "var(--text-on-accent)",
           soft: "var(--accent-primary-soft)",
+        },
+        mint: {
+          DEFAULT: "rgb(var(--accent-teal-rgb) / <alpha-value>)",
+          soft: "var(--accent-teal-soft)",
         },
         teal: {
           DEFAULT: "rgb(var(--accent-teal-rgb) / <alpha-value>)",

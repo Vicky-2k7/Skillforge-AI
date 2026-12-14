@@ -2,46 +2,65 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * SkillForge AI — "Midnight Teal" theme tokens.
+ * Every colour in the app resolves to one of these variables (directly, or
+ * through the Tailwind palette in tailwind.config.ts). Change a value here and
+ * the whole product follows: nine modules, auth screens, charts and dialogs.
+ */
 :root {
   color-scheme: dark;
 
-  --bg-canvas: #0b1015;
-  --bg-canvas-rgb: 11 16 21;
-  --bg-surface: #111921;
-  --bg-surface-rgb: 17 25 33;
-  --bg-elevated: #17212b;
-  --bg-elevated-rgb: 23 33 43;
-  --bg-raised: #1c2834;
-  --bg-raised-rgb: 28 40 52;
+  /* Surfaces — deep navy, low chroma, calm hierarchy */
+  --bg-canvas: #0b1220;
+  --bg-canvas-rgb: 11 18 32;
+  --bg-surface: #0f1928;
+  --bg-surface-rgb: 15 25 40;
+  --bg-elevated: #111c2e;
+  --bg-elevated-rgb: 17 28 46;
+  --bg-raised: #172438;
+  --bg-raised-rgb: 23 36 56;
 
-  --border-subtle: #273440;
-  --border-subtle-rgb: 39 52 64;
-  --border-strong: #394959;
-  --border-strong-rgb: 57 73 89;
+  /* Borders — slate, never coloured */
+  --border-subtle: #26364a;
+  --border-subtle-rgb: 38 54 74;
+  --border-strong: #3a4d64;
+  --border-strong-rgb: 58 77 100;
 
-  --accent-primary: #827be0;
-  --accent-primary-rgb: 130 123 224;
-  --accent-primary-hover: #958de8;
-  --accent-primary-hover-rgb: 149 141 232;
-  --accent-primary-soft: #c5c1f3;
-  --accent-teal: #6ab6a5;
-  --accent-teal-rgb: 106 182 165;
-  --accent-teal-soft: #a6d8cc;
+  /* Brand — teal identifies actions, active navigation and selected states */
+  --accent-primary: #2dd4bf;
+  --accent-primary-rgb: 45 212 191;
+  --accent-primary-hover: #55e6c1;
+  --accent-primary-hover-rgb: 85 230 193;
+  --accent-primary-soft: #7ff0da;
+  --accent-primary-soft-rgb: 127 240 218;
 
-  --status-success: #6ab6a5;
-  --status-success-rgb: 106 182 165;
-  --status-warning: #d4ad67;
-  --status-warning-rgb: 212 173 103;
-  --status-danger: #d77c83;
-  --status-danger-rgb: 215 124 131;
+  /* Mint — sparing emphasis and positive progress */
+  --accent-teal: #55e6c1;
+  --accent-teal-rgb: 85 230 193;
+  --accent-teal-soft: #9df5dd;
+  --accent-teal-soft-rgb: 157 245 221;
 
-  --text-primary: #edf2f5;
-  --text-secondary: #aab6c1;
-  --text-muted: #768491;
+  /* Default ink on teal controls stays dark for readable contrast */
+  --text-on-accent: #04231f;
+
+  /* Status */
+  --status-success: #55c99a;
+  --status-success-rgb: 85 201 154;
+  --status-warning: #f4b860;
+  --status-warning-rgb: 244 184 96;
+  --status-danger: #f87171;
+  --status-danger-rgb: 248 113 113;
+
+  /* Text — slate neutrals carry most of the interface */
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  /* Slate-500 lifted a step so 10–11px labels keep a 4.5:1+ ratio on canvas */
+  --text-muted: #7c8a9e;
 
   --radius-control: 0.7rem;
   --radius-panel: 1rem;
-  --shadow-panel: 0 18px 44px rgb(0 0 0 / 0.18);
+  --shadow-panel: 0 18px 44px rgb(2 6 12 / 0.45);
 }
 
 @layer base {
@@ -94,7 +113,7 @@
 
 ::selection {
   color: var(--text-primary);
-  background: rgb(var(--accent-primary-rgb) / 0.34);
+  background: rgb(var(--accent-primary-rgb) / 0.32);
 }
 
 ::-webkit-scrollbar {
@@ -113,7 +132,7 @@
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #536170;
+  background: #4a6079;
 }
 
 .scrollbar-hidden {

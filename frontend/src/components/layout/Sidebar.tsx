@@ -10,10 +10,10 @@ import {
   ListChecks,
   LogIn,
   Settings,
-  Sparkles,
   X,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import { BrandMark } from "@/components/brand/BrandMark";
 import { cn } from "@/utils/cn";
 
 export interface NavItem {
@@ -46,8 +46,8 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col bg-surface">
       <div className="flex h-16 shrink-0 items-center gap-3 border-b border-border px-4">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary-soft">
-          <Sparkles aria-hidden="true" className="h-[18px] w-[18px]" />
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10">
+          <BrandMark label={null} className="h-[22px] w-[22px] text-foreground" />
         </div>
         <div className="min-w-0">
           <p className="truncate font-heading text-[15px] font-bold tracking-tight text-foreground">

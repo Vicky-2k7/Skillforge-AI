@@ -23,7 +23,7 @@ import { useToast } from "@/hooks/useToast";
 const subjectSchema = z.object({
   name: z.string().trim().min(1, "Subject name is required.").max(120),
   description: z.string().trim().max(400).optional(),
-  colorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Use a 6-digit hex color like #827BE0."),
+  colorHex: z.string().regex(/^#[0-9A-Fa-f]{6}$/, "Use a 6-digit hex color like #2DD4BF."),
 });
 
 type SubjectFormValues = z.infer<typeof subjectSchema>;
@@ -39,7 +39,7 @@ export function LibraryPage() {
     formState: { errors },
   } = useForm<SubjectFormValues>({
     resolver: zodResolver(subjectSchema),
-    defaultValues: { name: "", description: "", colorHex: "#827BE0" },
+    defaultValues: { name: "", description: "", colorHex: "#2DD4BF" },
   });
 
   const onCreateSubject = (values: SubjectFormValues) => {
