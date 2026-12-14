@@ -34,8 +34,8 @@ export function LoginPage() {
   const onSubmit = (values: LoginValues) => {
     toast({
       variant: "warning",
-      title: "Supabase Auth connects in Phase 2",
-      description: `Validated credentials format for ${values.email}. Authentication endpoints are wired in Phase 2.`,
+      title: "No account was signed in",
+      description: `The email and password format for ${values.email} is valid, but authentication is not connected yet.`,
     });
   };
 
@@ -108,6 +108,9 @@ export function LoginPage() {
           <Button type="submit" className="w-full">
             Sign In
           </Button>
+          <p className="text-center text-[10px] leading-relaxed text-foreground-muted">
+            Accounts are not connected yet. This form checks your input only; no account is signed in.
+          </p>
         </form>
 
         <p className="mt-4 text-center text-xs text-foreground-secondary">

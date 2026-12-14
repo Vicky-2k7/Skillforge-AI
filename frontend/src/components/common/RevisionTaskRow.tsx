@@ -1,4 +1,4 @@
-import { CalendarClock, Check } from "lucide-react";
+import { CalendarClock, Check, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { RevisionTask } from "@/types/domain";
@@ -8,9 +8,10 @@ interface RevisionTaskRowProps {
   task: RevisionTask;
   onComplete?: (taskId: string) => void;
   onReschedule?: (taskId: string) => void;
+  onDelete?: (taskId: string) => void;
 }
 
-export function RevisionTaskRow({ task, onComplete, onReschedule }: RevisionTaskRowProps) {
+export function RevisionTaskRow({ task, onComplete, onReschedule, onDelete }: RevisionTaskRowProps) {
   return (
     <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-border-strong sm:flex-row sm:items-center sm:p-5">
       <div className="min-w-0 space-y-1">
@@ -26,26 +27,39 @@ export function RevisionTaskRow({ task, onComplete, onReschedule }: RevisionTask
         </div>
       </div>
 
-      {task.status === "pending" ? (
-        <div className="flex shrink-0 items-center gap-2">
-          {onReschedule ? (
-            <Button size="sm" variant="secondary" onClick={() => onReschedule(task.id)}>
-              <CalendarClock className="h-3.5 w-3.5" />
-              Reschedule
-            </Button>
-          ) : null}
-          {onComplete ? (
-            <Button size="sm" onClick={() => onComplete(task.id)}>
-              <Check className="h-3.5 w-3.5" />
-              Complete
-            </Button>
-          ) : null}
-        </div>
-      ) : (
-        <Badge variant="success" className="capitalize">
-          {task.status}
-        </Badge>
-      )}
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        {task.status === "pending" ? (
+          <>
+            {onReschedule ? (
+              <Button size="sm" variant="secondary" onClick={() => onReschedule(task.id)}>
+                <CalendarClock className="h-3.5 w-3.5" />
+                Reschedule
+              </Button>
+            ) : null}
+            {onComplete ? (
+              <Button size="sm" onClick={() => onComplete(task.id)}>
+                <Check className="h-3.5 w-3.5" />
+                Complete
+              </Button>
+            ) : null}
+          </>
+        ) : (
+          <Badge variant="success" className="capitalize">
+            {task.status}
+          </Badge>
+        )}
+        {onDelete ? (
+          <Button
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8"
+            onClick={() => onDelete(task.id)}
+            aria-label={`Delete revision ${task.title}`}
+          >
+            <Trash2 className="h-3.5 w-3.5 text-foreground-secondary" />
+          </Button>
+        ) : null}
+      </div>
     </div>
   );
 }

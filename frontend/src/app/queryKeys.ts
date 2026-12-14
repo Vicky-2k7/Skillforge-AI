@@ -35,4 +35,13 @@ export const queryKeys = {
   revision: {
     upcoming: (subjectId?: string) => ["revision", "upcoming", { subjectId }] as const,
   },
+  // Device-local data (localStorage). Not server state.
+  local: {
+    subjects: ["local", "subjects"] as const,
+    documents: ["local", "documents"] as const,
+    revisionTasks: ["local", "revision-tasks"] as const,
+    preferences: ["local", "preferences"] as const,
+    quizDrafts: ["local", "quiz-drafts"] as const,
+    studyNotes: (documentId: string) => ["local", "study-notes", documentId] as const,
+  },
 };

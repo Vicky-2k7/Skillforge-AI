@@ -1,9 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowRight, Brain, FileQuestion, ListChecks } from "lucide-react";
+import { ArrowRight, Brain, FileQuestion, ListChecks, Trash2 } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { Link } from "react-router-dom";
 import { z } from "zod";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/StateViews";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +16,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  useDeleteQuizDraft,
+  usePreferences,
+  useQuizDrafts,
+  useSaveQuizDraft,
+} from "@/hooks/useWorkspaceStore";
 import { useToast } from "@/hooks/useToast";
+import type { QuizDifficulty } from "@/types/domain";
+import { useState } from "react";
 
 const quizConfigSchema = z.object({
   difficulty: z.enum(["adaptive", "easy", "medium", "hard"]),
@@ -28,8 +38,20 @@ const quizConfigSchema = z.object({
 
 type QuizConfigValues = z.infer<typeof quizConfigSchema>;
 
+const QUIZ_TYPE_LABEL = {
+  mixed: "Mixed",
+  mcq: "Multiple choice",
+  short_answer: "Short answer",
+} as const;
+
 export function QuizzesPage() {
   const { toast } = useToast();
+  const { data: preferences } = usePreferences();
+  const { data: drafts } = useQuizDrafts();
+  const saveDraft = useSaveQuizDraft();
+  const deleteDraft = useDeleteQuizDraft();
+  const [draftToDelete, setDraftToDelete] = useState<string | null>(null);
+
   const {
     control,
     register,
@@ -37,22 +59,37 @@ export function QuizzesPage() {
     formState: { errors },
   } = useForm<QuizConfigValues>({
     resolver: zodResolver(quizConfigSchema),
-    defaultValues: { difficulty: "adaptive", quizType: "mixed", questionCount: 10 },
+    defaultValues: {
+      difficulty: preferences.preferredQuizDifficulty as QuizDifficulty,
+      quizType: "mixed",
+      questionCount: 10,
+    },
   });
 
   const onGenerate = (values: QuizConfigValues) => {
-    toast({
-      variant: "warning",
-      title: "Quiz Engine connects in Phase 7",
-      description:
-        "Validated configuration: " +
-        values.questionCount +
-        " " +
-        values.quizType.replace("_", " ") +
-        " questions (" +
-        values.difficulty +
-        ").",
-    });
+    saveDraft.mutate(
+      {
+        difficulty: values.difficulty,
+        quiz_type: values.quizType,
+        question_count: values.questionCount,
+      },
+      {
+        onSuccess: () => {
+          toast({
+            variant: "success",
+            title: "Quiz setup saved on this device",
+            description: `${values.questionCount} ${QUIZ_TYPE_LABEL[values.quizType].toLowerCase()} questions (${values.difficulty}). Question generation still needs the AI service.`,
+          });
+        },
+        onError: (error) => {
+          toast({
+            variant: "error",
+            title: "Quiz setup was not saved",
+            description: error instanceof Error ? error.message : "Unknown local storage error.",
+          });
+        },
+      },
+    );
   };
 
   return (
@@ -70,7 +107,8 @@ export function QuizzesPage() {
           </div>
         </div>
         <p className="mt-4 text-xs leading-relaxed text-foreground-secondary">
-          Set the shape of a future assessment. This form validates locally while source-grounded question generation is in development.
+          Set the shape of a future assessment. Your choices are checked and saved on this device.
+          Question generation needs the AI service.
         </p>
 
         <form onSubmit={handleSubmit(onGenerate)} noValidate className="mt-6 space-y-4">
@@ -137,7 +175,7 @@ export function QuizzesPage() {
           </div>
 
           <Button type="submit" className="w-full">
-            Validate quiz setup
+            Save quiz setup
             <ArrowRight aria-hidden="true" className="h-4 w-4" />
           </Button>
         </form>
@@ -151,13 +189,58 @@ export function QuizzesPage() {
           <h2 className="mt-1 font-heading text-[17px] font-bold text-foreground">Quizzes & attempts</h2>
         </section>
 
-        <section aria-label="Quiz attempts" className="py-2">
-          <EmptyState
-            className="min-h-0 border-0 bg-transparent px-3 py-9"
-            icon={<FileQuestion className="h-5 w-5" />}
-            title="Your attempts will appear here"
-            description="No quizzes have been generated. The quiz engine will create source-grounded questions and evaluated feedback once it is connected."
-          />
+        <section aria-label="Saved quiz setups" className="py-2">
+          {drafts.length === 0 ? (
+            <EmptyState
+              className="min-h-0 border-0 bg-transparent px-3 py-9"
+              icon={<FileQuestion className="h-5 w-5" />}
+              title="Your attempts will appear here"
+              description="No quiz setups are saved yet. The quiz engine will create source-grounded questions and evaluated feedback once it is connected."
+            />
+          ) : (
+            <ul className="space-y-2 py-3">
+              {drafts.map((draft) => (
+                <li
+                  key={draft.id}
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-3.5 sm:flex-row sm:items-center sm:px-5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-[12px] font-semibold text-foreground">
+                        {draft.question_count} {QUIZ_TYPE_LABEL[draft.quiz_type].toLowerCase()} questions
+                      </p>
+                      <Badge variant="secondary" className="capitalize">{draft.difficulty}</Badge>
+                      <Badge variant="warning">Not generated</Badge>
+                    </div>
+                    <p className="mt-1 text-[11px] text-foreground-secondary">
+                      Saved on this device · no questions generated
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled
+                      title="Question generation needs the Phase 7 AI quiz service."
+                    >
+                      Generate questions
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      aria-label={`Delete quiz setup with ${draft.question_count} questions`}
+                      onClick={() => setDraftToDelete(draft.id)}
+                    >
+                      <Trash2 aria-hidden="true" className="h-3.5 w-3.5 text-foreground-secondary" />
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="border-t border-border pt-5">
@@ -185,9 +268,25 @@ export function QuizzesPage() {
         </section>
 
         <p className="border-t border-border pt-4 text-[10px] leading-relaxed text-foreground-muted">
-          Quiz generation and evaluation are not connected yet. This setup form validates your choices on this device only.
+          Quiz generation and evaluation are not connected yet. Saved setups stay in this browser and
+          are not sent anywhere.
         </p>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(draftToDelete)}
+        onOpenChange={(open) => setDraftToDelete(open ? draftToDelete : null)}
+        title="Delete this quiz setup?"
+        description="The saved setup is removed from this browser. No questions were generated from it."
+        confirmLabel="Delete setup"
+        onConfirm={() => {
+          if (draftToDelete) {
+            deleteDraft.mutate(draftToDelete);
+            toast({ variant: "success", title: "Quiz setup deleted" });
+          }
+          setDraftToDelete(null);
+        }}
+      />
     </div>
   );
 }

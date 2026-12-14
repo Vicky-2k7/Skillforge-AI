@@ -76,12 +76,12 @@ export function AnalyticsPage() {
             <AnalyticsChart
               points={[]}
               emptyTitle="No assessed activity in this window"
-              emptyDescription="Accuracy appears here after your first evaluated quiz. Nothing is estimated before then."
+              emptyDescription={`${WINDOWS[windowRange]} contains no evaluated quiz attempts. Accuracy appears here after your first evaluated quiz. Nothing is estimated before then.`}
             />
           </div>
           <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border px-5 py-3 text-[10px] text-foreground-muted sm:px-6">
             <span>Evaluated quiz attempts only</span>
-            <span>Awaiting first attempt</span>
+            <span>0 attempts in {WINDOWS[windowRange].toLowerCase()}</span>
           </footer>
         </section>
 

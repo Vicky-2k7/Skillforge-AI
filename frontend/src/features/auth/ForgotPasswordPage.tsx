@@ -28,8 +28,8 @@ export function ForgotPasswordPage() {
   const onSubmit = (values: ResetValues) => {
     toast({
       variant: "warning",
-      title: "Password recovery activates in Phase 2",
-      description: `Email format verified for ${values.email}.`,
+      title: "No recovery email was sent",
+      description: `The format of ${values.email} is valid, but email recovery is not connected yet.`,
     });
   };
 

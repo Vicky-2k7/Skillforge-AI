@@ -1,7 +1,9 @@
+import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BookOpen, MessageCircleQuestion, Save, UserRound } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -12,17 +14,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { usePreferences, useSavePreferences } from "@/hooks/useWorkspaceStore";
 import { useToast } from "@/hooks/useToast";
+import type { ExplanationDepth, LearnerCategory } from "@/types/domain";
+import { formatShortDate } from "@/utils/formatters";
 
 const settingsSchema = z.object({
-  fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(100),
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(100, "Use 100 characters or fewer."),
   learnerCategory: z.enum(["school", "college", "competitive_exam", "independent", "professional"]),
-  timezone: z.string().trim().min(2, "Enter a valid IANA timezone like UTC or Asia/Kolkata."),
+  timezone: z
+    .string()
+    .trim()
+    .min(2, "Enter a valid IANA timezone like UTC or Asia/Kolkata.")
+    .regex(/^[A-Za-z_]+(\/[A-Za-z_+\-0-9]+)*$/, "Use an IANA name such as UTC or Asia/Kolkata."),
   defaultExplanationDepth: z.enum(["beginner", "intermediate", "advanced", "exam_focused"]),
   preferredQuizDifficulty: z.enum(["adaptive", "easy", "medium", "hard"]),
   dailyStudyGoalMinutes: z.coerce
     .number()
-    .int()
+    .int("Use a whole number of minutes.")
     .min(5, "Minimum daily goal is 5 minutes.")
     .max(720, "Maximum daily goal is 720 minutes."),
   tutorHintStrictness: z.enum(["socratic", "guided", "concise"]),
@@ -32,36 +41,69 @@ type SettingsValues = z.infer<typeof settingsSchema>;
 
 export function SettingsPage() {
   const { toast } = useToast();
+  const { data: preferences } = usePreferences();
+  const savePreferences = useSavePreferences();
 
   const {
     control,
     register,
     handleSubmit,
-    formState: { errors },
+    reset,
+    formState: { errors, isDirty },
   } = useForm<SettingsValues>({
     resolver: zodResolver(settingsSchema),
     defaultValues: {
-      fullName: "",
-      learnerCategory: "college",
-      timezone: "UTC",
-      defaultExplanationDepth: "intermediate",
-      preferredQuizDifficulty: "adaptive",
-      dailyStudyGoalMinutes: 45,
-      tutorHintStrictness: "socratic",
+      fullName: preferences.fullName,
+      learnerCategory: preferences.learnerCategory,
+      timezone: preferences.timezone,
+      defaultExplanationDepth: preferences.defaultExplanationDepth,
+      preferredQuizDifficulty: preferences.preferredQuizDifficulty,
+      dailyStudyGoalMinutes: preferences.dailyStudyGoalMinutes,
+      tutorHintStrictness: preferences.tutorHintStrictness,
     },
   });
 
-  const onSave = (values: SettingsValues) => {
-    toast({
-      variant: "warning",
-      title: "Preferences are validated, not saved yet",
-      description:
-        "Checked the profile for " +
-        values.fullName +
-        " (" +
-        values.dailyStudyGoalMinutes +
-        "m/day goal).",
+  useEffect(() => {
+    reset({
+      fullName: preferences.fullName,
+      learnerCategory: preferences.learnerCategory,
+      timezone: preferences.timezone,
+      defaultExplanationDepth: preferences.defaultExplanationDepth,
+      preferredQuizDifficulty: preferences.preferredQuizDifficulty,
+      dailyStudyGoalMinutes: preferences.dailyStudyGoalMinutes,
+      tutorHintStrictness: preferences.tutorHintStrictness,
     });
+  }, [preferences, reset]);
+
+  const onSave = (values: SettingsValues) => {
+    savePreferences.mutate(
+      {
+        fullName: values.fullName.trim(),
+        learnerCategory: values.learnerCategory as LearnerCategory,
+        timezone: values.timezone.trim(),
+        defaultExplanationDepth: values.defaultExplanationDepth as ExplanationDepth,
+        preferredQuizDifficulty: values.preferredQuizDifficulty,
+        dailyStudyGoalMinutes: values.dailyStudyGoalMinutes,
+        tutorHintStrictness: values.tutorHintStrictness,
+      },
+      {
+        onSuccess: (saved) => {
+          reset(values);
+          toast({
+            variant: "success",
+            title: "Preferences saved on this device",
+            description: `Saved at ${new Date(saved.saved_at ?? Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Not synced to an account.`,
+          });
+        },
+        onError: (error) => {
+          toast({
+            variant: "error",
+            title: "Preferences were not saved",
+            description: error instanceof Error ? error.message : "This browser blocked local storage.",
+          });
+        },
+      },
+    );
   };
 
   return (
@@ -70,9 +112,17 @@ export function SettingsPage() {
         <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary-soft">
           Personal learning
         </p>
-        <h2 className="mt-1 font-heading text-[17px] font-bold text-foreground">Make this workspace yours</h2>
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <h2 className="font-heading text-[17px] font-bold text-foreground">Make this workspace yours</h2>
+          {preferences.saved_at ? (
+            <Badge variant="success">Saved {formatShortDate(preferences.saved_at)}</Badge>
+          ) : (
+            <Badge variant="secondary">No saved preferences</Badge>
+          )}
+        </div>
         <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-foreground-secondary">
-          Set your learner profile and choose how study sessions should be tailored.
+          Set your learner profile and choose how study sessions should be tailored. Preferences are
+          stored in this browser and shape the Studio and Quiz defaults.
         </p>
       </div>
 
@@ -122,6 +172,7 @@ export function SettingsPage() {
             <Input
               id="settings-tz"
               className="font-mono"
+              placeholder="Asia/Kolkata"
               aria-invalid={Boolean(errors.timezone)}
               aria-describedby={errors.timezone ? "settings-tz-error" : undefined}
               {...register("timezone")}
@@ -157,6 +208,7 @@ export function SettingsPage() {
                 </Select>
               )}
             />
+            <p className="text-[10px] text-foreground-muted">Used as the starting depth in Learning Studio.</p>
           </div>
 
           <div className="space-y-1.5">
@@ -176,6 +228,7 @@ export function SettingsPage() {
                 </Select>
               )}
             />
+            <p className="text-[10px] text-foreground-muted">Used as the starting difficulty in Adaptive Quizzes.</p>
           </div>
 
           <div className="space-y-1.5 sm:col-span-2">
@@ -233,13 +286,17 @@ export function SettingsPage() {
 
       <div className="flex flex-col gap-3 border-t border-border py-5 sm:flex-row sm:items-center sm:justify-between">
         <p className="max-w-xl text-[11px] leading-relaxed text-foreground-muted">
-          Preferences are checked on this device but not saved yet. Profile sync is not connected.
+          Preferences are saved in this browser only. Account sync is not connected, so another device
+          will not see them.
         </p>
         <Button type="submit" className="sm:min-w-48">
           <Save aria-hidden="true" className="h-4 w-4" />
-          Validate preferences
+          Save preferences
         </Button>
       </div>
+      <p className="text-[10px] text-foreground-muted" aria-live="polite">
+        {isDirty ? "You have unsaved changes." : "All shown values are saved on this device."}
+      </p>
     </form>
   );
 }

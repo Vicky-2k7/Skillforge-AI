@@ -66,7 +66,7 @@ export function WeaknessesPage() {
               <h2 className="mt-1 font-heading text-[15px] font-bold text-foreground">Topics to revisit</h2>
             </div>
             <span className="w-fit text-[10px] font-medium text-foreground-muted">
-              {severity === "all" ? "No filtered topics" : "No " + severity + " topics"}
+              {severity === "all" ? "0 topics assessed" : "0 " + severity + " topics"}
             </span>
           </header>
           <div className="flex flex-1 flex-col justify-center">

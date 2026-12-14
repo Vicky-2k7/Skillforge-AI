@@ -37,7 +37,7 @@ describe("Form validation across Auth, Quizzes, and Settings", () => {
     const goalInput = screen.getByLabelText("Daily study goal (minutes)");
     await user.clear(goalInput);
     await user.type(goalInput, "2");
-    await user.click(screen.getByRole("button", { name: /Validate preferences/i }));
+    await user.click(screen.getByRole("button", { name: /Save preferences/i }));
 
     expect(await screen.findByText("Full name must be at least 2 characters.")).toBeInTheDocument();
     expect(screen.getByText("Minimum daily goal is 5 minutes.")).toBeInTheDocument();
@@ -56,7 +56,7 @@ describe("Form validation across Auth, Quizzes, and Settings", () => {
     const countInput = screen.getByLabelText("Number of questions");
     await user.clear(countInput);
     await user.type(countInput, "99");
-    await user.click(screen.getByRole("button", { name: /Validate quiz setup/i }));
+    await user.click(screen.getByRole("button", { name: /Save quiz setup/i }));
 
     expect(await screen.findByText("Maximum 50 questions per quiz.")).toBeInTheDocument();
   });

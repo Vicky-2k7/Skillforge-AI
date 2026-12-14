@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   CalendarClock,
@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { RevisionTaskRow } from "@/components/common/RevisionTaskRow";
 import { EmptyState } from "@/components/common/StateViews";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,11 +29,19 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  useCreateRevisionTask,
+  useDeleteRevision,
+  useRescheduleRevision,
+  useRevisionTasks,
+  useSetRevisionStatus,
+} from "@/hooks/useWorkspaceStore";
 import { useToast } from "@/hooks/useToast";
+import type { RevisionTask } from "@/types/domain";
 import { cn } from "@/utils/cn";
 
 const revisionSchema = z.object({
-  title: z.string().trim().min(2, "Enter a revision task title.").max(140),
+  title: z.string().trim().min(2, "Enter a revision task title.").max(140, "Use 140 characters or fewer."),
   scheduledFor: z.string().min(1, "Select a target date."),
 });
 
@@ -68,7 +78,7 @@ function dateKey(date: Date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
-  return year + "-" + month + "-" + day;
+  return `${year}-${month}-${day}`;
 }
 
 function getMonthDays(month: Date) {
@@ -88,12 +98,23 @@ function getMonthDays(month: Date) {
 
 export function RevisionPage() {
   const { toast } = useToast();
+  const { data: tasks } = useRevisionTasks();
+  const createTask = useCreateRevisionTask();
+  const setStatus = useSetRevisionStatus();
+  const reschedule = useRescheduleRevision();
+  const deleteTask = useDeleteRevision();
+
+  const today = dateKey(new Date());
+
   const [bucket, setBucket] = useState<RevisionBucket>("due_today");
   const [view, setView] = useState<PlannerView>("list");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
+  const [taskToReschedule, setTaskToReschedule] = useState<RevisionTask | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [taskToDelete, setTaskToDelete] = useState<RevisionTask | null>(null);
 
   const {
     register,
@@ -102,22 +123,80 @@ export function RevisionPage() {
     formState: { errors },
   } = useForm<RevisionValues>({
     resolver: zodResolver(revisionSchema),
-    defaultValues: { title: "", scheduledFor: "" },
+    defaultValues: { title: "", scheduledFor: today },
   });
 
   const onSchedule = (values: RevisionValues) => {
-    toast({
-      variant: "warning",
-      title: "Revision planning is not connected yet",
-      description: "Validated task \"" + values.title + "\" for " + values.scheduledFor + ".",
-    });
-    setDialogOpen(false);
-    reset();
+    createTask.mutate(
+      { title: values.title, scheduled_for: values.scheduledFor },
+      {
+        onSuccess: () => {
+          setDialogOpen(false);
+          reset({ title: "", scheduledFor: values.scheduledFor });
+          setBucket(values.scheduledFor > today ? "upcoming" : values.scheduledFor === today ? "due_today" : "overdue");
+          toast({
+            variant: "success",
+            title: "Revision saved on this device",
+            description: `"${values.title.trim()}" is kept in this browser. It is not synced to an account.`,
+          });
+        },
+        onError: (error) => {
+          toast({
+            variant: "error",
+            title: "Revision was not saved",
+            description: error instanceof Error ? error.message : "Unknown local storage error.",
+          });
+        },
+      },
+    );
   };
 
+  const toRow = (task: (typeof tasks)[number]): RevisionTask => ({
+    id: task.id,
+    subject_id: task.subject_id ?? "",
+    topic_id: "",
+    title: task.title,
+    status: task.status,
+    is_overdue: task.status === "pending" && task.scheduled_for < today,
+    priority: task.priority,
+    scheduled_for: `${task.scheduled_for}T12:00:00`,
+    interval_days: task.interval_days,
+    ease_factor: task.ease_factor,
+    repetition_number: task.repetition_number,
+    rescheduled_count: task.rescheduled_count,
+    notes: task.notes,
+  });
+
+  const pendingTasks = tasks.filter((task) => task.status === "pending");
+  const buckets: Record<RevisionBucket, RevisionTask[]> = {
+    due_today: pendingTasks.filter((task) => task.scheduled_for === today).map(toRow),
+    overdue: pendingTasks.filter((task) => task.scheduled_for < today).map(toRow),
+    upcoming: pendingTasks.filter((task) => task.scheduled_for > today).map(toRow),
+    completed: tasks.filter((task) => task.status === "completed").map(toRow),
+  };
+  const visibleTasks = buckets[bucket];
+
+  const tasksByDate = useMemo(() => {
+    const map = new Map<string, typeof tasks>();
+    for (const task of tasks) {
+      if (task.status !== "pending") continue;
+      const list = map.get(task.scheduled_for) ?? [];
+      map.set(task.scheduled_for, [...list, task]);
+    }
+    return map;
+  }, [tasks]);
+
   const monthLabel = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(calendarMonth);
-  const todayKey = dateKey(new Date());
   const calendarDays = getMonthDays(calendarMonth);
+  const monthPrefix = `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth() + 1).padStart(2, "0")}`;
+  const monthTaskCount = pendingTasks.filter((task) => task.scheduled_for.startsWith(monthPrefix)).length;
+
+  const openScheduleDialog = (date?: string) => {
+    reset({ title: "", scheduledFor: date ?? today });
+    setDialogOpen(true);
+  };
+
+  const bucketLabel = bucket === "due_today" ? "due today" : bucket;
 
   return (
     <div className="space-y-5">
@@ -140,7 +219,8 @@ export function RevisionPage() {
             <DialogHeader>
               <DialogTitle>Schedule a revision</DialogTitle>
               <DialogDescription>
-                Add a manual review checkpoint. Tasks are validated locally until revision planning is connected.
+                Add a manual review checkpoint. It is saved in this browser only until revision
+                planning is connected.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit(onSchedule)} noValidate className="mt-2 space-y-3.5">
@@ -174,7 +254,7 @@ export function RevisionPage() {
                 <Button type="button" variant="secondary" onClick={() => setDialogOpen(false)}>
                   Cancel
                 </Button>
-                <Button type="submit">Validate task</Button>
+                <Button type="submit">Save revision</Button>
               </DialogFooter>
             </form>
           </DialogContent>
@@ -200,6 +280,9 @@ export function RevisionPage() {
                 <h2 className="mt-0.5 font-heading text-[15px] font-bold text-foreground">Revision plan</h2>
               </div>
             </div>
+            <span className="text-[10px] font-medium text-foreground-muted">
+              {pendingTasks.length} pending
+            </span>
           </header>
 
           {view === "list" ? (
@@ -207,28 +290,82 @@ export function RevisionPage() {
               <div className="flex flex-col gap-2 border-b border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-6">
                 <Tabs value={bucket} onValueChange={(value) => setBucket(value as RevisionBucket)}>
                   <TabsList aria-label="Filter revision tasks">
-                    <TabsTrigger value="due_today">Due today</TabsTrigger>
-                    <TabsTrigger value="overdue">Overdue</TabsTrigger>
-                    <TabsTrigger value="upcoming">Upcoming</TabsTrigger>
-                    <TabsTrigger value="completed">Completed</TabsTrigger>
+                    <TabsTrigger value="due_today">Due today ({buckets.due_today.length})</TabsTrigger>
+                    <TabsTrigger value="overdue">Overdue ({buckets.overdue.length})</TabsTrigger>
+                    <TabsTrigger value="upcoming">Upcoming ({buckets.upcoming.length})</TabsTrigger>
+                    <TabsTrigger value="completed">Completed ({buckets.completed.length})</TabsTrigger>
                   </TabsList>
                 </Tabs>
               </div>
-              <EmptyState
-                className="min-h-0 border-0 bg-transparent px-4 py-11 sm:px-7"
-                icon={<CalendarClock className="h-5 w-5" />}
-                title={"No " + bucket.replace("_", " ") + " revision tasks"}
-                description="Spaced review tasks appear here after a lesson or quiz adds a topic to your plan."
-              />
+
+              {visibleTasks.length === 0 ? (
+                <EmptyState
+                  className="min-h-0 border-0 bg-transparent px-4 py-11 sm:px-7"
+                  icon={<CalendarClock className="h-5 w-5" />}
+                  title={`No ${bucketLabel} revision tasks`}
+                  description="Schedule a revision above, or add one from the calendar. Tasks stay in this browser only."
+                  action={
+                    <Button type="button" variant="secondary" size="sm" onClick={() => openScheduleDialog()}>
+                      <Plus aria-hidden="true" className="h-3.5 w-3.5" />
+                      Schedule revision
+                    </Button>
+                  }
+                />
+              ) : (
+                <ul className="space-y-2 p-4 sm:p-5">
+                  {visibleTasks.map((task) => (
+                    <li key={task.id}>
+                      <RevisionTaskRow
+                        task={task}
+                        onComplete={(taskId) => {
+                          setStatus.mutate(
+                            { id: taskId, status: "completed" },
+                            {
+                              onSuccess: () => {
+                                toast({
+                                  variant: "success",
+                                  title: "Revision marked complete",
+                                  description: "It moved to the Completed tab on this device.",
+                                });
+                              },
+                            },
+                          );
+                        }}
+                        onReschedule={(taskId) => {
+                          const target = tasks.find((item) => item.id === taskId);
+                          setTaskToReschedule(task);
+                          setRescheduleDate(target?.scheduled_for ?? today);
+                        }}
+                        onDelete={() => setTaskToDelete(task)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
             </>
           ) : (
             <>
               <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
                 <div>
                   <h3 className="font-heading text-[13px] font-bold text-foreground">{monthLabel}</h3>
-                  <p className="mt-0.5 text-[10px] text-foreground-muted">No saved revision tasks yet</p>
+                  <p className="mt-0.5 text-[10px] text-foreground-muted">
+                    {monthTaskCount} scheduled · select a day to add a revision
+                  </p>
                 </div>
                 <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2 text-[10px]"
+                    onClick={() =>
+                      setCalendarMonth(
+                        new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1),
+                      )
+                    }
+                  >
+                    Today
+                  </Button>
                   <Button
                     type="button"
                     variant="ghost"
@@ -260,31 +397,52 @@ export function RevisionPage() {
               </div>
               <div
                 className="grid grid-cols-7 gap-px bg-border p-px"
-                aria-label={"Calendar for " + monthLabel}
+                aria-label={`Calendar for ${monthLabel}`}
               >
                 {calendarDays.map((date, index) => {
                   if (!date) {
-                    return <div key={"empty-" + index} className="min-h-[54px] bg-surface sm:min-h-[72px]" aria-hidden="true" />;
+                    return <div key={`empty-${index}`} className="min-h-[54px] bg-surface sm:min-h-[72px]" aria-hidden="true" />;
                   }
-                  const isToday = dateKey(date) === todayKey;
+                  const key = dateKey(date);
+                  const isToday = key === today;
+                  const dayTasks = tasksByDate.get(key) ?? [];
                   return (
-                    <div key={dateKey(date)} className="min-h-[54px] bg-surface p-1.5 sm:min-h-[72px] sm:p-2">
-                      <time
-                        dateTime={dateKey(date)}
-                        aria-current={isToday ? "date" : undefined}
-                        className={cn(
-                          "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[10px] tabular-nums text-foreground-secondary sm:h-7 sm:min-w-7 sm:text-[11px]",
-                          isToday && "bg-primary/15 font-semibold text-primary-soft",
-                        )}
+                    <div key={key} className="min-h-[54px] bg-surface p-1.5 sm:min-h-[72px] sm:p-2">
+                      <button
+                        type="button"
+                        onClick={() => openScheduleDialog(key)}
+                        aria-label={`Schedule a revision on ${key}${dayTasks.length > 0 ? ` (${dayTasks.length} task${dayTasks.length === 1 ? "" : "s"})` : ""}`}
+                        className="flex w-full flex-col items-start gap-1 rounded-lg p-0.5 text-left transition-colors hover:bg-elevated/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
                       >
-                        {date.getDate()}
-                      </time>
+                        <time
+                          dateTime={key}
+                          aria-current={isToday ? "date" : undefined}
+                          className={cn(
+                            "inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-[10px] tabular-nums text-foreground-secondary sm:h-7 sm:min-w-7 sm:text-[11px]",
+                            isToday && "bg-primary/15 font-semibold text-primary-soft",
+                          )}
+                        >
+                          {date.getDate()}
+                        </time>
+                        {dayTasks.slice(0, 2).map((task) => (
+                          <span
+                            key={task.id}
+                            className="w-full truncate rounded bg-teal/15 px-1 py-0.5 text-[9px] leading-tight text-teal-soft"
+                            title={task.title}
+                          >
+                            {task.title}
+                          </span>
+                        ))}
+                        {dayTasks.length > 2 ? (
+                          <span className="text-[9px] text-foreground-muted">+{dayTasks.length - 2} more</span>
+                        ) : null}
+                      </button>
                     </div>
                   );
                 })}
               </div>
               <p className="px-5 py-3 text-[10px] text-foreground-muted sm:px-6">
-                Calendar entries will appear when revision tasks are saved.
+                Saved tasks appear on their scheduled day.
               </p>
             </>
           )}
@@ -316,15 +474,85 @@ export function RevisionPage() {
               })}
             </ol>
             <p className="mt-5 border-t border-border pt-4 text-[10px] leading-relaxed text-foreground-muted">
-              Review dates come from your own study activity. No schedule is shown before a topic is recorded.
+              Automatic review dates come from your own study activity once lessons and quizzes are
+              connected. Manual tasks are saved on this device only.
             </p>
           </aside>
         ) : null}
       </div>
 
       <p className="text-[10px] leading-relaxed text-foreground-muted">
-        Revision planning is not connected yet. New tasks are validated on this device and not saved.
+        Revision planning is not connected to a server yet. Tasks are stored in this browser and are
+        lost if you clear site data. The spaced-review algorithm runs after Phase 8.
       </p>
+
+      <Dialog
+        open={Boolean(taskToReschedule)}
+        onOpenChange={(open) => setTaskToReschedule(open ? taskToReschedule : null)}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reschedule revision</DialogTitle>
+            <DialogDescription>
+              Move &quot;{taskToReschedule?.title}&quot; to a new date. It stays pending.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="mt-3 space-y-3.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!taskToReschedule || !rescheduleDate) return;
+              reschedule.mutate(
+                { id: taskToReschedule.id, scheduled_for: rescheduleDate },
+                {
+                  onSuccess: () => {
+                    setTaskToReschedule(null);
+                    toast({
+                      variant: "success",
+                      title: "Revision rescheduled",
+                      description: `New date: ${rescheduleDate}. Saved on this device.`,
+                    });
+                  },
+                },
+              );
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="rev-reschedule-date">New date</Label>
+              <Input
+                id="rev-reschedule-date"
+                type="date"
+                value={rescheduleDate}
+                min="2000-01-01"
+                onChange={(event) => setRescheduleDate(event.target.value)}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="secondary" onClick={() => setTaskToReschedule(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={!rescheduleDate}>
+                Save new date
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(taskToDelete)}
+        onOpenChange={(open) => setTaskToDelete(open ? taskToDelete : null)}
+        title="Delete this revision?"
+        description={`"${taskToDelete?.title ?? "This task"}" is removed from this browser.`}
+        confirmLabel="Delete revision"
+        onConfirm={() => {
+          if (taskToDelete) {
+            deleteTask.mutate(taskToDelete.id);
+            toast({ variant: "success", title: "Revision deleted" });
+          }
+          setTaskToDelete(null);
+        }}
+      />
     </div>
   );
 }

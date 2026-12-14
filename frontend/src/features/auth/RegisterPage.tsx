@@ -37,8 +37,8 @@ export function RegisterPage() {
   const onSubmit = (values: RegisterValues) => {
     toast({
       variant: "warning",
-      title: "Supabase Auth connects in Phase 2",
-      description: `Registration schema validated for ${values.fullName} (${values.email}).`,
+      title: "No account was created",
+      description: `The details for ${values.fullName} (${values.email}) are valid, but sign-up is not connected yet.`,
     });
   };
 
@@ -92,6 +92,9 @@ export function RegisterPage() {
           <Button type="submit" className="w-full">
             Create Account
           </Button>
+          <p className="text-center text-[10px] leading-relaxed text-foreground-muted">
+            Sign-up needs the backend. No account is created and no password is stored.
+          </p>
         </form>
 
         <p className="mt-4 text-center text-xs text-foreground-secondary">

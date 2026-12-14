@@ -12,14 +12,10 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { EmptyState } from "@/components/common/StateViews";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-
-const LEARNING_METRICS = [
-  { label: "Mastery tracked", value: "—", detail: "After a topic is assessed", icon: Target },
-  { label: "Study time", value: "—", detail: "After a study session", icon: Timer },
-  { label: "Quizzes completed", value: "—", detail: "After an evaluated quiz", icon: GraduationCap },
-  { label: "Revisions due", value: "—", detail: "After tasks are scheduled", icon: CalendarClock },
-] as const;
+import { useRevisionTasks } from "@/hooks/useWorkspaceStore";
+import { formatShortDate } from "@/utils/formatters";
 
 const LEARNING_STEPS = [
   { icon: BookOpen, label: "Start with your material" },
@@ -27,7 +23,33 @@ const LEARNING_STEPS = [
   { icon: Repeat2, label: "Return to what matters" },
 ] as const;
 
+function todayKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 export function DashboardPage() {
+  const { data: tasks } = useRevisionTasks();
+  const today = todayKey();
+  const pendingTasks = tasks.filter((task) => task.status === "pending");
+  const dueCount = pendingTasks.filter((task) => task.scheduled_for <= today).length;
+  const nextTasks = pendingTasks
+    .filter((task) => task.scheduled_for >= today)
+    .sort((a, b) => a.scheduled_for.localeCompare(b.scheduled_for))
+    .slice(0, 3);
+
+  const metrics = [
+    { label: "Mastery tracked", value: "—", detail: "After a topic is assessed", icon: Target },
+    { label: "Study time", value: "—", detail: "After a study session", icon: Timer },
+    { label: "Quizzes completed", value: "—", detail: "After an evaluated quiz", icon: GraduationCap },
+    {
+      label: "Revisions due",
+      value: String(dueCount),
+      detail: dueCount === 0 ? "Nothing scheduled for today" : "On this device only",
+      icon: CalendarClock,
+    },
+  ] as const;
+
   return (
     <div className="space-y-7 sm:space-y-8">
       <section className="grid overflow-hidden rounded-2xl border border-border bg-surface lg:grid-cols-[minmax(0,1.4fr)_minmax(260px,0.8fr)]">
@@ -82,7 +104,7 @@ export function DashboardPage() {
       </section>
 
       <section aria-label="Study metrics summary" className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-surface sm:grid-cols-4">
-        {LEARNING_METRICS.map((kpi, index) => {
+        {metrics.map((kpi, index) => {
           const Icon = kpi.icon;
           return (
             <div
@@ -131,12 +153,41 @@ export function DashboardPage() {
               <Link to="/revision">Open planner <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>
             </Button>
           </div>
-          <EmptyState
-            className="min-h-[184px] border-0 bg-transparent px-1 py-5"
-            icon={<CalendarClock className="h-5 w-5" />}
-            title="Nothing due yet"
-            description="Revision dates will appear here after a lesson or quiz adds a topic to your schedule."
-          />
+          {nextTasks.length === 0 ? (
+            <EmptyState
+              className="min-h-[184px] border-0 bg-transparent px-1 py-5"
+              icon={<CalendarClock className="h-5 w-5" />}
+              title="Nothing due yet"
+              description="Revision dates will appear here after a lesson or quiz adds a topic to your schedule."
+            />
+          ) : (
+            <ul className="space-y-2">
+              {nextTasks.map((task) => (
+                <li
+                  key={task.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[12px] font-semibold text-foreground">{task.title}</p>
+                    <p className="mt-0.5 text-[10px] text-foreground-muted">
+                      {formatShortDate(`${task.scheduled_for}T12:00:00`)}
+                    </p>
+                  </div>
+                  <Badge variant={task.scheduled_for === today ? "warning" : "secondary"} className="shrink-0">
+                    {task.scheduled_for === today ? "Today" : "Upcoming"}
+                  </Badge>
+                </li>
+              ))}
+              <li className="pt-1">
+                <Link
+                  to="/revision"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-primary-soft hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  See all revision tasks <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                </Link>
+              </li>
+            </ul>
+          )}
         </div>
 
         <div className="min-w-0">
@@ -157,6 +208,11 @@ export function DashboardPage() {
           />
         </div>
       </section>
+
+      <p className="text-[10px] leading-relaxed text-foreground-muted">
+        Revision counts and the queue read from tasks saved in this browser. Mastery, study time, and
+        quiz results need the backend and are not estimated.
+      </p>
     </div>
   );
 }
