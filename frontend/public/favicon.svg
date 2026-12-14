@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="SkillForge AI">
+  <title>SkillForge AI</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2836"/>
+      <stop offset="1" stop-color="#0b1015"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c5c1f3"/>
+      <stop offset="0.55" stop-color="#9b93e8"/>
+      <stop offset="1" stop-color="#6ab6a5"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" ry="14" fill="url(#tile)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="13.25" ry="13.25" fill="none" stroke="#394959" stroke-opacity="0.55" stroke-width="1.5"/>
+  <path d="M32.00 9.00 C33.84 21.79 42.21 30.16 55.00 32.00 C42.21 33.84 33.84 42.21 32.00 55.00 C30.16 42.21 21.79 33.84 9.00 32.00 C21.79 30.16 30.16 21.79 32.00 9.00 Z" fill="url(#spark)"/>
+</svg>
