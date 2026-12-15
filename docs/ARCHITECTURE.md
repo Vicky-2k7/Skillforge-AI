@@ -122,7 +122,7 @@ skillforge-ai/
 ### 4.1 Directory Responsibilities
 - `app/`: `App.tsx`, `providers.tsx` (QueryClientProvider, AuthProvider, ToastProvider), `router.tsx` (lazy-loaded route definitions wrapped in `ProtectedRoute`), `config.ts` (typed runtime `import.meta.env` validation with Zod).
 - `components/layout/`: `AppShell` (collapsible sidebar + sticky top bar + main content outlet), `Sidebar`, `TopNav`, `AuthLayout`.
-- `components/ui/`: `shadcn/ui` primitives styled with dark zinc/violet CSS variables.
+- `components/ui/`: `shadcn/ui` primitives styled with the Midnight Teal CSS tokens in `styles/globals.css` (`#0B1220` canvas, `#0F1928` surface, `#2DD4BF` primary, `#55E6C1` mint).
 - `components/common/`: Reusable domain components shared across multiple features.
 - `features/*/`: Self-contained vertical modules containing feature pages, feature-specific components, TanStack Query hooks (`useDocuments.ts`, `useTutorChat.ts`), and Zod schemas.
 - `services/`: The current `apiClient.ts` is a fetch scaffold with an optional token-provider hook and structured error handling. Supabase session integration, automatic JWT attachment, 401 refresh/retry, and authenticated feature requests are Phase 2 work; resource API modules and SSE support are planned, not implemented.
@@ -146,6 +146,14 @@ skillforge-ai/
 | `ConfirmDialog` | `components/common/ConfirmDialog.tsx` | Accessible destructive/confirmation modal built on shadcn `AlertDialog` |
 | `NotificationToast` | `components/common/NotificationToast.tsx` | Non-blocking feedback toasts for upload, quiz submit, reschedule, and error states |
 | `StateViews` | `components/common/StateViews.tsx` | `LoadingState` (skeleton cards/rows), `EmptyState` (icon + clear CTA), `ErrorState` (retry trigger) |
+
+### 4.2a Document Intelligence Workspace (Phase 1 frontend)
+
+- `features/learning/intelligence.ts` is the registry for the fourteen document-intelligence tools (id, group, icon, description, dependency text, `availability: "backend" | "local-part"`). The tools are grouped as Understand, Extract, Practise and Ask.
+- `features/learning/IntelligenceTools.tsx` renders one panel per tool. Controls are real local state. Backend-only actions are disabled with a written reason; `Ask your PDF` and `Explain this passage` keep the user's draft and state that nothing was sent. No sample output is generated.
+- `features/learning/LearningStudioPage.tsx` composes three collapsible panels (sources + chapters + tool list, active tool, context + study notes + extracted-knowledge summary). Document and tool selection live in the URL (`?doc=<id>&tool=<id>`), so Dashboard and Library deep links open a specific tool. Mobile uses stacked panels and a scrolling tool strip.
+- Local data uses the same `localWorkspace.ts` store through React Query hooks: per-document study notes/guide and manual flashcards (`skillforge.local.v1.flashcards`). Removing a document removes its notes and cards. Tutor mode/source/topic use `sessionStorage` (`skillforge.session.tutor`).
+- No extraction, embedding, retrieval or generation runs in the browser. The backend design that will power these panels is in [`DOCUMENT_INTELLIGENCE.md`](DOCUMENT_INTELLIGENCE.md).
 
 ### 4.3 State Management Rules
 - **Server State:** Exclusively managed by **TanStack Query** with centralized query keys (`queryKeys.subjects.all`, `queryKeys.documents.detail(id)`, `queryKeys.analytics.overview(range)`). Mutations explicitly invalidate affected downstream keys (e.g., submitting a quiz invalidates `quizzes`, `analytics`, `mastery`, and `revision`).
@@ -181,6 +189,22 @@ skillforge-ai/
   - Worker polls using `SELECT ... FROM processing_jobs WHERE status = 'pending' AND next_run_at <= now() ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1`, sets `status = 'processing'`, `locked_by`, `locked_at`, and updates `current_step` + `progress_percent` at each pipeline stage.
   - **Stale Lease Recovery:** If a worker crashes mid-job, another worker reclaims jobs where `status = 'processing' AND locked_at < now() - interval '300 seconds'`, incrementing `attempt_count` up to `max_attempts` (3) with exponential backoff before marking `failed`.
   - **Upgrade Path:** If horizontal worker throughput ever exceeds ~50 concurrent ingestions/sec, the `JobQueue` interface in `workers/` can swap to Redis/ARQ without altering `DocumentProcessingPipeline`.
+
+### 5.3 Document Intelligence Pipeline (planned, Phase 4–8)
+
+The worker processes each document once and stores reusable knowledge for all learning tools:
+
+```text
+Validate → Store privately → Extract text / OCR → Detect chapters & topics
+→ Chunk with metadata (document, chapter, topic, page) → Extract keywords & concepts
+→ Embed chunks (pgvector) → Store structured insights → Serve retrieval-based tools
+```
+
+- **Reuse rule:** tools read stored chunks, embeddings and insights. A tool never re-extracts the file.
+- **Existing tables reused:** `documents`, `chapters`, `topics`, `document_chunks` (text, embedding, page), `lessons`, `quiz_sets`, `quiz_questions`, backend-only `quiz_question_answers`, `quiz_attempts`, `topic_mastery`, `revision_tasks`.
+- **Four planned additions (not applied in Phase 1):** `document_insights` (typed JSON payloads with source pages for summaries, keywords, glossary, formulas, tables, concept edges and knowledge gaps), `flashcards`, `study_guides`, `document_comparisons`. Practice questions reuse the quiz tables; no new search table is added. Rationale is in [`DOCUMENT_INTELLIGENCE.md`](DOCUMENT_INTELLIGENCE.md).
+- **Tools powered:** Smart summary, keywords & concepts, smart glossary, formulas & equations, concept map, tables & comparisons, study guide, flashcards, practice questions, Ask your PDF, compare documents, exam preparation, explain this passage, knowledge gaps. These feed the existing modules (Learning Studio, Tutor context, Quizzes, Revision, Dashboard/Analytics summaries).
+- **Security and reliability preserved:** all analysis calls pass through the provider-independent AI layer, write `ai_usage`, validate structured outputs with Pydantic and keep provider keys server-side only. Every read and write is owner-scoped by repository filters plus RLS. The frontend never receives service-role credentials. Grounded answers require retrieved chunks or are refused; knowledge gaps require measured coverage; exam preparation never claims to predict real questions.
 
 ---
 

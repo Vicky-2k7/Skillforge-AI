@@ -2,16 +2,20 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/app/queryKeys";
 import {
   addDocument,
+  createFlashcard,
   createRevisionTask,
   createSubject,
+  deleteFlashcard,
   deleteQuizDraft,
   deleteRevisionTask,
   deleteSubject,
   getPreferences,
   getStudyNote,
   listDocuments,
+  listFlashcards,
   listQuizDrafts,
   listRevisionTasks,
+  listStudyNoteDocumentIds,
   listSubjects,
   removeDocument,
   rescheduleRevisionTask,
@@ -19,6 +23,9 @@ import {
   saveQuizDraft,
   saveStudyNote,
   setRevisionStatus,
+  touchDocument,
+  updateFlashcard,
+  updateSubject,
   type LocalPreferences,
 } from "@/services/localWorkspace";
 import type { QuizDifficulty, QuizType, RevisionTaskStatus } from "@/types/domain";
@@ -42,6 +49,19 @@ export function useCreateSubject() {
   return useMutation({
     mutationFn: async (input: { name: string; description?: string; color_hex: string }) =>
       createSubject(input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.local.subjects }),
+  });
+}
+
+export function useUpdateSubject() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: {
+      id: string;
+      name: string;
+      description?: string;
+      color_hex: string;
+    }) => updateSubject(input.id, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.local.subjects }),
   });
 }
@@ -84,6 +104,17 @@ export function useRemoveDocument() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (documentId: string) => removeDocument(documentId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.local.documents });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.local.studyNoteIndex });
+    },
+  });
+}
+
+export function useTouchDocument() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (documentId: string) => touchDocument(documentId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.local.documents }),
   });
 }
@@ -100,8 +131,11 @@ export function useRevisionTasks() {
 export function useCreateRevisionTask() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { title: string; scheduled_for: string; subject_id?: string | null }) =>
-      createRevisionTask(input),
+    mutationFn: async (input: {
+      title: string;
+      scheduled_for: string;
+      subject_id?: string | null;
+    }) => createRevisionTask(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.local.revisionTasks }),
   });
 }
@@ -161,8 +195,14 @@ export function useQuizDrafts() {
 export function useSaveQuizDraft() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { difficulty: QuizDifficulty; quiz_type: QuizType; question_count: number }) =>
-      saveQuizDraft(input),
+    mutationFn: async (input: {
+      difficulty: QuizDifficulty;
+      quiz_type: QuizType;
+      question_count: number;
+      subject_id?: string | null;
+      include_source_refs?: boolean;
+      show_explanations?: boolean;
+    }) => saveQuizDraft(input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.local.quizDrafts }),
   });
 }
@@ -188,9 +228,67 @@ export function useStudyNote(documentId: string | undefined) {
   const save = useMutation({
     mutationFn: async (input: { documentId: string; text: string }) =>
       saveStudyNote(input.documentId, input.text),
-    onSuccess: (_data, variables) =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.local.studyNotes(variables.documentId) }),
+    onSuccess: async (_data, variables) => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.local.studyNotes(variables.documentId),
+      });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.local.studyNoteIndex });
+    },
   });
 
   return { note: query.data, save };
+}
+
+export function useStudyNoteIndex() {
+  return useQuery({
+    queryKey: queryKeys.local.studyNoteIndex,
+    queryFn: listStudyNoteDocumentIds,
+    initialData: listStudyNoteDocumentIds,
+    staleTime: Infinity,
+  });
+}
+
+export function useFlashcards(documentId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.local.flashcards(documentId ?? ""),
+    queryFn: () => listFlashcards(documentId),
+    enabled: Boolean(documentId),
+    initialData: documentId ? listFlashcards(documentId) : [],
+    staleTime: Infinity,
+  });
+}
+
+export function useCreateFlashcard() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { document_id: string; front: string; back: string }) =>
+      createFlashcard(input),
+    onSuccess: (_data, variables) =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.flashcards(variables.document_id),
+      }),
+  });
+}
+
+export function useUpdateFlashcard(documentId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; front: string; back: string }) =>
+      updateFlashcard(input.id, { front: input.front, back: input.back }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.flashcards(documentId ?? ""),
+      }),
+  });
+}
+
+export function useDeleteFlashcard(documentId: string | undefined) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (cardId: string) => deleteFlashcard(cardId),
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.local.flashcards(documentId ?? ""),
+      }),
+  });
 }

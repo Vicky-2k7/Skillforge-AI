@@ -11,8 +11,8 @@ export function AppShell() {
       <Sidebar mobileOpen={mobileMenuOpen} onCloseMobile={() => setMobileMenuOpen(false)} />
       <div className="flex min-h-screen min-w-0 flex-col lg:pl-64">
         <TopNav onOpenMobileMenu={() => setMobileMenuOpen(true)} />
-        <main className="flex-1 px-4 py-6 sm:px-7 sm:py-8 xl:px-10">
-          <div className="mx-auto w-full max-w-[1480px]">
+        <main className="flex-1 px-3 py-4 sm:px-6 sm:py-5 xl:px-8">
+          <div className="mx-auto w-full min-w-0 max-w-[1560px] animate-rise">
             <Outlet />
           </div>
         </main>

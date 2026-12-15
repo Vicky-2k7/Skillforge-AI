@@ -25,6 +25,7 @@ export const LOCAL_STORAGE_KEYS = {
   preferences: `${STORAGE_PREFIX}.preferences`,
   quizDrafts: `${STORAGE_PREFIX}.quizDrafts`,
   studyNotes: `${STORAGE_PREFIX}.studyNotes`,
+  flashcards: `${STORAGE_PREFIX}.flashcards`,
 } as const;
 
 export interface LocalSubject {
@@ -43,6 +44,8 @@ export interface LocalDocument {
   file_type: DocumentFileType;
   file_size_bytes: number;
   created_at: string;
+  /** Set only when the document is opened in Learning Studio on this device. */
+  last_opened_at: string | null;
 }
 
 export interface LocalRevisionTask {
@@ -76,7 +79,19 @@ export interface LocalQuizDraft {
   difficulty: QuizDifficulty;
   quiz_type: QuizType;
   question_count: number;
+  subject_id: string | null;
+  include_source_refs: boolean;
+  show_explanations: boolean;
   created_at: string;
+}
+
+export interface LocalFlashcard {
+  id: string;
+  document_id: string;
+  front: string;
+  back: string;
+  created_at: string;
+  updated_at: string;
 }
 
 const DEFAULT_PREFERENCES: LocalPreferences = {
@@ -167,6 +182,36 @@ export function createSubject(input: {
   return subject;
 }
 
+export function updateSubject(
+  subjectId: string,
+  input: { name: string; description?: string; color_hex: string },
+): LocalSubject {
+  const subjects = readList<LocalSubject>(LOCAL_STORAGE_KEYS.subjects);
+  const existing = subjects.find((subject) => subject.id === subjectId);
+  if (!existing) {
+    throw new Error("This subject no longer exists in this browser.");
+  }
+  const name = input.name.trim();
+  const duplicate = subjects.some(
+    (subject) =>
+      subject.id !== subjectId && subject.name.toLowerCase() === name.toLowerCase(),
+  );
+  if (duplicate) {
+    throw new Error(`You already have a subject named "${name}".`);
+  }
+  const updated: LocalSubject = {
+    ...existing,
+    name,
+    description: input.description?.trim() ? input.description.trim() : null,
+    color_hex: input.color_hex.toUpperCase(),
+  };
+  writeJson(
+    LOCAL_STORAGE_KEYS.subjects,
+    subjects.map((subject) => (subject.id === subjectId ? updated : subject)),
+  );
+  return updated;
+}
+
 export function deleteSubject(subjectId: string): void {
   writeJson(
     LOCAL_STORAGE_KEYS.subjects,
@@ -182,8 +227,14 @@ export function deleteSubject(subjectId: string): void {
 
 /* ------------------------------- Documents ------------------------------ */
 
+function normalizeDocument(document: LocalDocument): LocalDocument {
+  return { ...document, last_opened_at: document.last_opened_at ?? null };
+}
+
 export function listDocuments(): LocalDocument[] {
-  return byNewestFirst(readList<LocalDocument>(LOCAL_STORAGE_KEYS.documents));
+  return byNewestFirst(readList<LocalDocument>(LOCAL_STORAGE_KEYS.documents)).map(
+    normalizeDocument,
+  );
 }
 
 export function addDocument(input: {
@@ -193,7 +244,7 @@ export function addDocument(input: {
   file_type: DocumentFileType;
   file_size_bytes: number;
 }): LocalDocument {
-  const documents = readList<LocalDocument>(LOCAL_STORAGE_KEYS.documents);
+  const documents = readList<LocalDocument>(LOCAL_STORAGE_KEYS.documents).map(normalizeDocument);
   const duplicate = documents.some(
     (document) =>
       document.original_filename.toLowerCase() === input.original_filename.toLowerCase() &&
@@ -211,9 +262,23 @@ export function addDocument(input: {
     file_type: input.file_type,
     file_size_bytes: input.file_size_bytes,
     created_at: new Date().toISOString(),
+    last_opened_at: null,
   };
   writeJson(LOCAL_STORAGE_KEYS.documents, [...documents, document]);
   return document;
+}
+
+export function touchDocument(documentId: string): void {
+  const documents = readList<LocalDocument>(LOCAL_STORAGE_KEYS.documents).map(normalizeDocument);
+  const exists = documents.some((document) => document.id === documentId);
+  if (!exists) return;
+  const now = new Date().toISOString();
+  writeJson(
+    LOCAL_STORAGE_KEYS.documents,
+    documents.map((document) =>
+      document.id === documentId ? { ...document, last_opened_at: now } : document,
+    ),
+  );
 }
 
 export function removeDocument(documentId: string): void {
@@ -221,6 +286,18 @@ export function removeDocument(documentId: string): void {
     LOCAL_STORAGE_KEYS.documents,
     readList<LocalDocument>(LOCAL_STORAGE_KEYS.documents).filter((item) => item.id !== documentId),
   );
+  writeJson(
+    LOCAL_STORAGE_KEYS.flashcards,
+    readList<LocalFlashcard>(LOCAL_STORAGE_KEYS.flashcards).filter(
+      (card) => card.document_id !== documentId,
+    ),
+  );
+  const notes = readJson<StudyNoteMap>(LOCAL_STORAGE_KEYS.studyNotes, {});
+  if (notes[documentId]) {
+    const next = { ...notes };
+    delete next[documentId];
+    writeJson(LOCAL_STORAGE_KEYS.studyNotes, next);
+  }
 }
 
 /* ------------------------------- Revision ------------------------------- */
@@ -310,13 +387,21 @@ export function savePreferences(input: Omit<LocalPreferences, "saved_at">): Loca
 /* ------------------------------- Quiz drafts ---------------------------- */
 
 export function listQuizDrafts(): LocalQuizDraft[] {
-  return byNewestFirst(readList<LocalQuizDraft>(LOCAL_STORAGE_KEYS.quizDrafts));
+  return byNewestFirst(readList<LocalQuizDraft>(LOCAL_STORAGE_KEYS.quizDrafts)).map((draft) => ({
+    ...draft,
+    subject_id: draft.subject_id ?? null,
+    include_source_refs: draft.include_source_refs ?? true,
+    show_explanations: draft.show_explanations ?? true,
+  }));
 }
 
 export function saveQuizDraft(input: {
   difficulty: QuizDifficulty;
   quiz_type: QuizType;
   question_count: number;
+  subject_id?: string | null;
+  include_source_refs?: boolean;
+  show_explanations?: boolean;
 }): LocalQuizDraft {
   const drafts = readList<LocalQuizDraft>(LOCAL_STORAGE_KEYS.quizDrafts);
   const draft: LocalQuizDraft = {
@@ -324,6 +409,9 @@ export function saveQuizDraft(input: {
     difficulty: input.difficulty,
     quiz_type: input.quiz_type,
     question_count: input.question_count,
+    subject_id: input.subject_id ?? null,
+    include_source_refs: input.include_source_refs ?? true,
+    show_explanations: input.show_explanations ?? true,
     created_at: new Date().toISOString(),
   };
   writeJson(LOCAL_STORAGE_KEYS.quizDrafts, [...drafts, draft]);
@@ -348,6 +436,10 @@ export function getStudyNote(documentId: string): string {
   return notes[documentId]?.text ?? "";
 }
 
+export function listStudyNoteDocumentIds(): string[] {
+  return Object.keys(readJson<StudyNoteMap>(LOCAL_STORAGE_KEYS.studyNotes, {}));
+}
+
 export function saveStudyNote(documentId: string, text: string): void {
   const notes = readJson<StudyNoteMap>(LOCAL_STORAGE_KEYS.studyNotes, {});
   const next: StudyNoteMap = { ...notes };
@@ -357,4 +449,60 @@ export function saveStudyNote(documentId: string, text: string): void {
     next[documentId] = { text, saved_at: new Date().toISOString() };
   }
   writeJson(LOCAL_STORAGE_KEYS.studyNotes, next);
+}
+
+/* ------------------------------- Flashcards ----------------------------- */
+
+export function listFlashcards(documentId?: string): LocalFlashcard[] {
+  const cards = readList<LocalFlashcard>(LOCAL_STORAGE_KEYS.flashcards);
+  const filtered = documentId ? cards.filter((card) => card.document_id === documentId) : cards;
+  return [...filtered].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+}
+
+export function createFlashcard(input: {
+  document_id: string;
+  front: string;
+  back: string;
+}): LocalFlashcard {
+  const cards = readList<LocalFlashcard>(LOCAL_STORAGE_KEYS.flashcards);
+  const now = new Date().toISOString();
+  const card: LocalFlashcard = {
+    id: createId("card"),
+    document_id: input.document_id,
+    front: input.front.trim(),
+    back: input.back.trim(),
+    created_at: now,
+    updated_at: now,
+  };
+  writeJson(LOCAL_STORAGE_KEYS.flashcards, [...cards, card]);
+  return card;
+}
+
+export function updateFlashcard(
+  cardId: string,
+  input: { front: string; back: string },
+): LocalFlashcard {
+  const cards = readList<LocalFlashcard>(LOCAL_STORAGE_KEYS.flashcards);
+  const existing = cards.find((card) => card.id === cardId);
+  if (!existing) {
+    throw new Error("This flashcard no longer exists in this browser.");
+  }
+  const updated: LocalFlashcard = {
+    ...existing,
+    front: input.front.trim(),
+    back: input.back.trim(),
+    updated_at: new Date().toISOString(),
+  };
+  writeJson(
+    LOCAL_STORAGE_KEYS.flashcards,
+    cards.map((card) => (card.id === cardId ? updated : card)),
+  );
+  return updated;
+}
+
+export function deleteFlashcard(cardId: string): void {
+  writeJson(
+    LOCAL_STORAGE_KEYS.flashcards,
+    readList<LocalFlashcard>(LOCAL_STORAGE_KEYS.flashcards).filter((card) => card.id !== cardId),
+  );
 }
