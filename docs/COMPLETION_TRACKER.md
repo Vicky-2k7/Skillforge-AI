@@ -165,4 +165,5 @@ This is the active implementation checklist for the current `main` worktree. It 
 - [ ] Finish behavior testing of every interactive control, including keyboard, focus, loading/error states, and remote-mode persistence.
 - [x] Reconcile stale AI, integration, and historical functionality-audit claims; check 47 local Markdown links in 19 current Markdown files with no broken targets. No actual deployment URL remains in README/docs.
 - [ ] Clear the Vercel-protected homepage URL in GitHub repository settings. `gh auth status` reports no authenticated CLI session; do not expose or paste a token in chat.
-- [ ] Review the full diff and secret scan; commit/push only clearly owned changes after verification.
+- [x] Review the full diff and secret scan; committed and pushed verified code to `origin/main` (`e895cac`).
+- [ ] Push `.github/workflows/ci.yml` with a GitHub token that has `workflow` scope (the current token was rejected without it).
