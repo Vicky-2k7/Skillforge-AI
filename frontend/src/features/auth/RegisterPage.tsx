@@ -1,7 +1,10 @@
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { z } from "zod";
+import { appConfig } from "@/app/config";
+import { useAuth } from "@/app/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -25,6 +28,12 @@ type RegisterValues = z.infer<typeof registerSchema>;
 
 export function RegisterPage() {
   const { toast } = useToast();
+  const { signUp } = useAuth();
+  const navigate = useNavigate();
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
   const {
     register,
     handleSubmit,
@@ -34,12 +43,30 @@ export function RegisterPage() {
     defaultValues: { fullName: "", email: "", password: "", confirmPassword: "" },
   });
 
-  const onSubmit = (values: RegisterValues) => {
-    toast({
-      variant: "warning",
-      title: "No account was created",
-      description: `The details for ${values.fullName} (${values.email}) are valid, but sign-up is not connected yet.`,
-    });
+  const onSubmit = async (values: RegisterValues) => {
+    if (!appConfig.isAuthConfigured) {
+      toast({
+        variant: "warning",
+        title: "No account was created",
+        description: `The details for ${values.fullName} (${values.email}) are valid, but sign-up is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to connect it.`,
+      });
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    setNotice(null);
+    try {
+      const result = await signUp(values.email, values.password, values.fullName);
+      if (result.session) {
+        navigate("/dashboard", { replace: true });
+      } else {
+        setNotice(result.message);
+      }
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Sign up failed. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -48,7 +75,7 @@ export function RegisterPage() {
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-base">Create your SkillForge AI account</CardTitle>
           <Badge variant="secondary" className="font-mono">
-            Phase 2 Auth
+            {appConfig.isAuthConfigured ? "Supabase Auth" : "Local mode"}
           </Badge>
         </div>
         <CardDescription>
@@ -59,7 +86,7 @@ export function RegisterPage() {
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3.5">
           <div className="space-y-1.5">
             <Label htmlFor="reg-name">Full Name</Label>
-            <Input id="reg-name" placeholder="Aarav Sharma" {...register("fullName")} />
+            <Input id="reg-name" placeholder="Aarav Sharma" autoComplete="name" {...register("fullName")} />
             {errors.fullName ? (
               <p className="text-xs text-danger">{errors.fullName.message}</p>
             ) : null}
@@ -67,7 +94,13 @@ export function RegisterPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="reg-email">Email</Label>
-            <Input id="reg-email" type="email" placeholder="you@university.edu" {...register("email")} />
+            <Input
+              id="reg-email"
+              type="email"
+              placeholder="you@university.edu"
+              autoComplete="email"
+              {...register("email")}
+            />
             {errors.email ? (
               <p className="text-xs text-danger">{errors.email.message}</p>
             ) : null}
@@ -75,7 +108,13 @@ export function RegisterPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="reg-password">Password</Label>
-            <Input id="reg-password" type="password" placeholder="At least 8 characters" {...register("password")} />
+            <Input
+              id="reg-password"
+              type="password"
+              placeholder="At least 8 characters"
+              autoComplete="new-password"
+              {...register("password")}
+            />
             {errors.password ? (
               <p className="text-xs text-danger">{errors.password.message}</p>
             ) : null}
@@ -83,17 +122,43 @@ export function RegisterPage() {
 
           <div className="space-y-1.5">
             <Label htmlFor="reg-confirm">Confirm Password</Label>
-            <Input id="reg-confirm" type="password" placeholder="Repeat password" {...register("confirmPassword")} />
+            <Input
+              id="reg-confirm"
+              type="password"
+              placeholder="Repeat password"
+              autoComplete="new-password"
+              {...register("confirmPassword")}
+            />
             {errors.confirmPassword ? (
               <p className="text-xs text-danger">{errors.confirmPassword.message}</p>
             ) : null}
           </div>
 
-          <Button type="submit" className="w-full">
-            Create Account
+          {submitError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-danger/25 bg-danger/5 px-3.5 py-2.5 text-xs leading-relaxed text-danger"
+            >
+              {submitError}
+            </div>
+          ) : null}
+
+          {notice ? (
+            <div
+              role="status"
+              className="rounded-lg border border-teal/25 bg-teal/5 px-3.5 py-2.5 text-xs leading-relaxed text-foreground-secondary"
+            >
+              {notice}
+            </div>
+          ) : null}
+
+          <Button type="submit" className="w-full" disabled={submitting}>
+            {submitting ? "Creating account…" : "Create Account"}
           </Button>
           <p className="text-center text-[10px] leading-relaxed text-foreground-muted">
-            Sign-up needs the backend. No account is created and no password is stored.
+            {appConfig.isAuthConfigured
+              ? "If email confirmation is enabled in your Supabase project, confirm your address before signing in."
+              : "Authentication is not configured. No account is created and no password is stored."}
           </p>
         </form>
 

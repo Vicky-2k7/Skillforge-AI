@@ -163,9 +163,9 @@ export interface AnalyticsTrendPoint {
 
 export interface RevisionTask {
   id: string;
-  subject_id: string;
+  subject_id: string | null;
   subject_name?: string;
-  topic_id: string;
+  topic_id: string | null;
   topic_name?: string;
   title: string;
   status: RevisionTaskStatus;

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/common/NotificationToast";
 import { ToastProvider } from "@/hooks/useToast";
+import { AuthProvider } from "@/app/auth";
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -20,7 +21,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        {children}
+        <AuthProvider>{children}</AuthProvider>
         <Toaster />
       </ToastProvider>
     </QueryClientProvider>

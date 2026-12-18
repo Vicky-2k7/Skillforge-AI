@@ -1,19 +1,19 @@
 # SkillForge AI — API Contracts Review (`/api/v1`)
 
-**Implementation Status:** `[PLANNED — NOT IMPLEMENTED]`  
-[`backend/app/main.py`](../backend/app/main.py) contains only a placeholder docstring; no API routes or Pydantic DTOs are implemented. These are planned incrementally across Phases 2–9. The proposed database has 20 tables, including backend-only `quiz_question_answers`; its migration has not been applied.
+**Implementation status (2026-12-17):** FastAPI routes and Pydantic schemas are implemented in the worktree. Local OpenAPI exposes 42 paths and 53 operations. Migrations have not been applied here, and live API behavior remains unverified. The tables below are the intended contract; use current OpenAPI and [`COMPLETION_TRACKER.md`](COMPLETION_TRACKER.md) for evidence.
+
 
 ---
 
 ## 1. Frontend-to-Backend Communication Architecture
 
-The flow below is the target design, not current wiring. In Phase 1, `apiClient.ts` provides a generic fetch wrapper, JSON/FormData handling, error normalization, and an optional `registerAuthTokenProvider` hook. No Supabase token provider is registered, no feature service calls `apiRequest`, and automatic JWT attachment, token refresh/401 retry, and authenticated API requests are not active. Phase 2 will connect the Supabase session to the token provider, implement bearer attachment and refresh/retry behavior, and wire authenticated feature API requests.
+The flow below is the connected-mode design. `supabaseAuth.ts`, `apiClient.ts`, and `backendApi.ts` provide Supabase REST session handling, bearer attachment, refresh/retry, and feature API calls. Live requests remain unverified because no Supabase project or backend database is configured in this checkout.
 
 ```text
 React Component (Feature)
   │  uses TanStack Query hooks + React Hook Form + Zod
   ▼
-Feature API Service (planned; resource modules are not present yet)
+Feature API Service (`backendApi.ts`; connected-mode resource calls)
   │  calls centralized `apiClient.ts`
   ▼
 `apiClient.ts` (Fetch Wrapper)
@@ -21,15 +21,16 @@ Feature API Service (planned; resource modules are not present yet)
   ├── Attaches `Authorization: Bearer <access_token>`
   ├── On HTTP 401: performs single-flight `supabase.auth.refreshSession()` & retries once
   ├── For uploads: sends `FormData` without overriding `Content-Type` boundary
-  ├── For SSE streams (Tutor): uses `fetch` + `ReadableStream` (since native `EventSource` cannot send Bearer headers)
+  ├── Tutor streaming uses `fetch` + `ReadableStream` to send Bearer headers and decode SSE frames, with a JSON fallback
   └── Normalizes FastAPI error envelope `{ error: { code, message, details, request_id } }`
   ▼
 FastAPI Backend (`/api/v1/...`)
-  └── Returns JSON, `202 Accepted` (async ingestion), Signed Storage URL (for PDF.js), or SSE stream
+  └── Returns JSON, `202 Accepted` (async ingestion), private file bytes from the authenticated proxy, an optional signed URL, or a `text/event-stream` tutor reply.
 ```
 
 ### Key Communication Patterns
-- **PDF Viewing:** Frontend requests `GET /api/v1/documents/{id}/download-url` -> Backend verifies ownership and returns a 15-minute Supabase Signed URL -> `PDF.js` fetches binary directly from Supabase Storage over HTTPS without exposing bucket credentials.
+- **PDF Viewing:** Frontend requests `GET /api/v1/documents/{id}/file` with its Bearer JWT. The backend verifies document ownership and streams private Storage bytes with `Cache-Control: private, no-store`; PDF.js does not receive a Storage URL or key. `GET /download-url` remains available as an optional short-lived signed-URL contract.
+- **Tutor streaming:** `POST /api/v1/tutor/sessions/{id}/messages/stream` returns `text/event-stream` (`start`, `delta`, `complete`, `error` events) from a provider stream. The frontend cancels with `AbortController` and falls back to JSON only before a stream body starts.
 - **Ingestion Polling:** After `POST /api/v1/documents` (`202 Accepted`), TanStack Query polls `GET /api/v1/documents/{id}/status` every `2500ms` via `refetchInterval` only while `processing_status` is `'pending'` or `'processing'`, automatically stopping on `'completed'` or `'failed'` and invalidating `documents` and `topics`.
 - **Cross-Module Cache Invalidation:** Mutating actions invalidate downstream query keys (e.g., submitting a quiz invalidates `quizzes`, `analytics.overview`, `analytics.weakTopics`, `analytics.trends`, and `revision.upcoming`).
 
@@ -96,6 +97,7 @@ Every non-2xx API response returns:
 | `GET` | `/api/v1/documents/{document_id}` | Bearer JWT | — | `200`: `{ document, chapters[], topics[], latest_job }` | `401`, `404` |
 | `GET` | `/api/v1/documents/{document_id}/status` | Bearer JWT | — | `200`: `{ document_id, processing_status, current_step, progress_percent, ocr_used, error_message, attempt_count }` | `401`, `404` |
 | `POST` | `/api/v1/documents/{document_id}/process` | Bearer JWT | Optional `{ job_type?: "ingest_document" \| "reembed_document" }` | `202`: `{ job: ProcessingJobSummary }` | `401`, `404`, `409` (already active) |
+| `GET` | `/api/v1/documents/{document_id}/file` | Bearer JWT | — | `200`: original document bytes (`private, no-store`) | `401`, `404` |
 | `GET` | `/api/v1/documents/{document_id}/download-url` | Bearer JWT | — | `200`: `{ signed_url, expires_in_seconds: 900 }` | `401`, `404` |
 | `DELETE` | `/api/v1/documents/{document_id}` | Bearer JWT | — | `204 No Content` (deletes DB row + Storage object) | `401`, `404` |
 

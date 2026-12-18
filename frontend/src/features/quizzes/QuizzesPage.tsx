@@ -32,7 +32,7 @@ const quizConfigSchema = z.object({
   difficulty: z.enum(["adaptive", "easy", "medium", "hard"]),
   quizType: z.enum(["mixed", "mcq", "short_answer"]),
   subjectId: z.string(),
-  questionCount: z.coerce
+  questionCount: z
     .number()
     .int("Must be a whole number.")
     .min(1, "Choose at least 1 question.")
@@ -228,7 +228,7 @@ export function QuizzesPage() {
                 max={50}
                 aria-invalid={Boolean(errors.questionCount)}
                 aria-describedby={errors.questionCount ? "quiz-count-error" : undefined}
-                {...register("questionCount")}
+                {...register("questionCount", { valueAsNumber: true })}
               />
               {errors.questionCount ? (
                 <p id="quiz-count-error" className="text-xs text-danger">

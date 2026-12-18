@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: skillforge-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /api/v1/health/ready
+    envVars: &backendEnv
+      - key: APP_ENV
+        value: production
+      - key: STORE_BACKEND
+        value: postgres
+      - key: DB_ENFORCE_RLS_ROLE
+        value: "true"
+      - key: AI_DEFAULT_PROVIDER
+        value: gemini
+      - key: AI_FALLBACK_PROVIDER
+        value: openai
+      - key: AI_EMBEDDING_PROVIDER
+        value: gemini
+      - key: AI_EMBEDDING_DIMENSIONS
+        value: "1536"
+      - key: SUPABASE_STORAGE_BUCKET
+        value: study-materials
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWKS_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+
+  - type: worker
+    name: skillforge-document-worker
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: python -m app.workers.document_worker
+    envVars: *backendEnv

@@ -1,5 +1,5 @@
 # SkillForge AI — Local Development Orchestration Blueprint
-# Note: Service Dockerfiles are introduced in Phase 2 (backend/worker) and Phase 10 (production hardening).
+# API and worker use the shared backend runtime image in backend/Dockerfile.
 
 services:
   backend:

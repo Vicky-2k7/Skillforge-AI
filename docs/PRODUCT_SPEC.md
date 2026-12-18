@@ -2,7 +2,7 @@
 
 > **Tagline:** Don't just study. Understand.
 
-**Current status:** Phase 1 frontend prototype. See [§4.3 Prototype and backend availability](#43-prototype-and-backend-availability) and [`FUNCTIONALITY_AUDIT.md`](FUNCTIONALITY_AUDIT.md). No backend, database, storage, auth or AI provider is connected.
+**Current status (2026-12-17):** Frontend, FastAPI backend, worker, migrations, and connected-mode screens are present. Live authentication, database/storage, and AI workflows are not verified in this checkout. See [?4.3](#43-prototype-and-backend-availability) and [`COMPLETION_TRACKER.md`](COMPLETION_TRACKER.md).
 
 ## 1. Product Vision & Target Audience
 
@@ -145,11 +145,11 @@ All tokens live in `frontend/src/styles/globals.css` and map to the Tailwind pal
 
 ### 4.3 Prototype and backend availability
 
-The current build is **Phase 1 frontend only**. It uses the existing React + TypeScript + Vite + Tailwind + React Router + TanStack Query + React Hook Form + Zod + Recharts + Lucide stack, with PDF.js reserved for the future document viewer.
+The current build includes the React + TypeScript + Vite frontend, FastAPI backend, document worker, and PDF.js reader. The local mode remains available without credentials; connected routes require configured Supabase, database, Storage, and AI services.
 
 | Availability | What it covers |
 | :--- | :--- |
 | **Implemented and working now** | All nine module layouts, navigation, forms and validation; subject create/edit/delete; local document selection, validation and metadata; document search/filter/sort and inspector; study notes/study guide; manual flashcards; revision scheduling/calendar/completion/reschedule/delete; saved quiz setups and settings; Dashboard counts and recommendations; Tutor mode/session context; filter and window controls in Analytics and Weaknesses; all fourteen intelligence-tool interfaces. |
 | **Implemented locally only (browser)** | `localStorage` keys under `skillforge.local.v1` (subjects, document metadata, study notes, flashcards, revision tasks, quiz drafts, preferences) and `sessionStorage` (`skillforge.session.tutor`). No file bytes, passwords or tokens are stored. Data is lost when site data is cleared. |
-| **Designed, backend-dependent** | Auth, permanent storage, file upload, text extraction/OCR, chapter/topic detection, chunking, embeddings, all AI generation, retrieval Q&A, passage explanation, comparison, practice questions, gap detection, tutor replies, quiz grading, mastery, analytics trends, automatic spaced review and weakness detection. |
-| **Not implemented** | Any backend service, FastAPI route, database migration, Supabase connection, AI provider call or document-processing pipeline. |
+| **Implemented in code; external verification pending** | Auth integration, persistent storage APIs, upload/processing, extraction/OCR, embeddings, AI generation, retrieval, passage explanation, comparison, practice, gaps, tutoring, grading, mastery, analytics, spaced review, weakness detection. |
+| **Not verified against live services** | Service connectivity, production migrations, account isolation, real AI output, and complete end-to-end behavior. |

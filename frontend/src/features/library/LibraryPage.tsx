@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { appConfig } from "@/app/config";
+import { RemoteLibraryPage } from "@/features/library/RemoteLibraryPage";
 import {
   BookOpen,
   Check,
@@ -112,7 +114,7 @@ function PipelineStage({
   );
 }
 
-export function LibraryPage() {
+function LocalLibraryPage() {
   const { toast } = useToast();
   const { data: subjects } = useSubjects();
   const { data: documents } = useDocuments();
@@ -864,4 +866,9 @@ export function LibraryPage() {
       />
     </div>
   );
+}
+
+/** Remote mode talks to the SkillForge API; without Supabase config the local page stays active. */
+export function LibraryPage() {
+  return appConfig.isAuthConfigured ? <RemoteLibraryPage /> : <LocalLibraryPage />;
 }

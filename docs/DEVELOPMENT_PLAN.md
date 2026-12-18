@@ -1,6 +1,6 @@
 # SkillForge AI — Phased Development Roadmap
 
-**Rule of Execution:** Phases execute strictly sequentially (`0 -> 1 -> ... -> 10`). No phase may begin until the preceding phase passes every exit-gate check.
+**Rule of Execution:** The phase order describes dependencies. Implementation may exist before live acceptance gates are verified; a phase is complete only when every listed exit criterion passes. Current gate status is maintained in [`COMPLETION_TRACKER.md`](COMPLETION_TRACKER.md).
 
 ---
 
@@ -31,17 +31,17 @@
   - `1.5` Create React Router routes and honest empty-state module shells for all 9 modules (zero hardcoded fake analytics or dead buttons).
 - **Acceptance Criteria:** Dark UI compiles cleanly, adapts across desktop/tablet/mobile, and displays clean empty/loading states across all 9 routes.
 - **Testing Requirements:** Vitest + React Testing Library tests covering navigation, theme components, form shells, and empty/error state rendering.
-- **Integration Status:** Phase 1 `apiClient.ts` is a fetch scaffold with an optional token-provider hook. Supabase session access, active JWT attachment, 401 refresh/retry, and authenticated API requests from feature services are Phase 2 work (`2.5`); they are not wired in the current frontend.
+- **Integration Status:** Auth REST/session handling, bearer token attachment, refresh/retry, feature API services, and connected-mode screens now exist. Their live behavior still requires Supabase and backend configuration; see the completion tracker.
 - **Exit Gate (Before Phase 2):** `tsc --noEmit`, `npm run build`, and Vitest suite pass with 0 errors.
 
 ---
 
-## Phase 2: Authentication & Database Integration — `[NOT STARTED]`
+## Phase 2: Authentication & Database Integration — `[IN PROGRESS: EXIT GATE NOT SATISFIED]`
 
 - **Dependencies:** Phase 1 complete; Supabase Cloud project provisioned (`SUPABASE_URL`, anon key, service-role key, JWT secret/JWKS, `DATABASE_URL`).
 - **Files Affected:** `backend/pyproject.toml`, `backend/Dockerfile`, `backend/app/main.py`, `core/*`, `db/*`, `models/*`, `schemas/auth.py`, `repositories/profile_repo.py`, `api/v1/health.py`, `api/v1/auth.py`, `frontend/src/services/supabaseClient.ts`, `apiClient.ts`, `features/auth/*`, `features/settings/*`.
 - **Tasks:**
-  - `2.1` Apply `0001_initial_schema.sql`, `seed.sql`, and `storage.objects` RLS policy to Supabase.
+  - `2.1` Apply migrations `0001_initial_schema.sql`, `0002_document_intelligence.sql`, and `0003_private_storage_policies.sql` in order to a development Supabase project. Migration 0003 provisions the private bucket and `storage.objects` owner policy; `seed.sql` remains available for local seed setup.
   - `2.2` Initialize FastAPI project, `pydantic-settings` config, async SQLAlchemy pool, structured JSON logging, rate limiter, and global exception handlers.
   - `2.3` Implement Supabase JWT verification (`JWKS` + `HS256`), `get_current_user` dependency, and `get_user_db` (`SET LOCAL ROLE authenticated`) vs narrowly scoped `get_privileged_db`.
   - `2.4` Implement `GET /health`, `GET /auth/me`, `PATCH /auth/profile`, `PATCH /auth/preferences`.
@@ -52,7 +52,7 @@
 
 ---
 
-## Phase 3: Subject & Document Management — `[NOT STARTED]`
+## Phase 3: Subject & Document Management — `[IN PROGRESS: EXIT GATE NOT SATISFIED]`
 
 - **Dependencies:** Phase 2 complete; private `study-materials` bucket configured.
 - **Files Affected:** `backend/app/api/v1/subjects.py`, `documents.py`, `schemas/subject.py`, `document.py`, `repositories/subject_repo.py`, `document_repo.py`, `services/documents/validator.py`, `storage.py`, `frontend/src/features/library/*`, `services/subjectsApi.ts`, `documentsApi.ts`.
@@ -61,13 +61,13 @@
   - `3.2` Implement file validator (extension, 25 MB size cap, PDF/OOXML magic-byte inspection) and path sanitizer.
   - `3.3` Implement `POST /documents` (Storage upload + atomic `documents`/`processing_jobs` insert + compensating Storage delete on DB failure + `409 DUPLICATE_DOCUMENT` checksum check), `GET /documents`, `GET /documents/{id}`, `GET /documents/{id}/download-url`, `DELETE /documents/{id}` (DB + Storage cleanup).
   - `3.4` Build Library UI (`SubjectManager`, `UploadInterface`, `DocumentCard`, delete confirmation).
-- **Acceptance Criteria:** Users manage subjects, upload valid `.pdf`/`.pptx`/`.docx` safely into private Storage, retrieve short-lived signed URLs, and delete documents cleanly.
+- **Acceptance Criteria:** Users manage subjects, upload valid `.pdf`/`.pptx`/`.docx` safely into private Storage, preview/download through an ownership-checked file proxy or optional short-lived signed URL, and delete documents cleanly.
 - **Testing Requirements:** Pytest unit tests for magic-byte validator/path sanitizer; integration tests verifying cross-user 404 isolation and Storage cleanup.
 - **Exit Gate (Before Phase 4):** Subject + Document CRUD & upload security tests pass.
 
 ---
 
-## Phase 4: Document Processing Worker & RAG Pipeline — `[NOT STARTED]`
+## Phase 4: Document Processing Worker & RAG Pipeline — `[IN PROGRESS: EXIT GATE NOT SATISFIED]`
 
 - **Dependencies:** Phase 3 complete; `GEMINI_API_KEY` and/or `OPENAI_API_KEY`.
 - **Files Affected:** `backend/app/services/ai/*`, `services/documents/extractors/*`, `ocr.py`, `cleaner.py`, `structure.py`, `chunker.py`, `workers/document_worker.py`, `api/v1/documents.py` (`/status`, `/process`), `frontend/src/features/library/` (status polling & chapter/topic inspector).
@@ -83,21 +83,21 @@
 
 ---
 
-## Phase 5: Learning Studio — `[NOT STARTED]`
+## Phase 5: Learning Studio — `[IN PROGRESS: EXIT GATE NOT SATISFIED]`
 
 - **Dependencies:** Phase 4 complete.
 - **Files Affected:** `backend/app/api/v1/learning.py`, `services/learning/*`, `repositories/learning_repo.py`, `schemas/learning.py`, `frontend/src/features/learning/*` (`PdfViewer`, `LessonPanel`, `SessionTimer`), `services/learningApi.ts`.
 - **Tasks:**
   - `5.1` Implement `GET /learning/topics`, `GET /learning/topics/{id}/lessons`, and `POST /learning/explanations` across 4 difficulty levels with citation ID verification.
   - `5.2` Implement `POST /learning/sessions` and `PATCH /learning/sessions/{id}` for study duration, notes, and rating persistence.
-  - `5.3` Integrate `PDF.js` viewer fetching signed URLs and supporting programmatic jump-to-page on citation clicks (`[p. N]`).
+  - `5.3` Integrate `PDF.js` viewer fetching bytes through the authenticated document file proxy and supporting programmatic jump-to-page on citation clicks (`[p. N]`).
 - **Acceptance Criteria:** Learners inspect topics alongside original PDFs, generate lessons at chosen depth, click citations to jump pages, and record real study time.
 - **Testing Requirements:** AI grounding tests verifying lesson citations match retrieved chunks; frontend tests for PDF page navigation; API session persistence tests.
 - **Exit Gate (Before Phase 6):** Learning Studio end-to-end flow and grounding tests pass.
 
 ---
 
-## Phase 6: Socratic AI Tutor — `[NOT STARTED]`
+## Phase 6: Socratic AI Tutor — `[IN PROGRESS: EXIT GATE NOT SATISFIED]`
 
 - **Dependencies:** Phase 4 & Phase 5 complete.
 - **Files Affected:** `backend/app/api/v1/tutor.py`, `services/tutor/*`, `repositories/tutor_repo.py`, `schemas/tutor.py`, `frontend/src/features/tutor/*`, `services/tutorApi.ts`.
@@ -111,7 +111,7 @@
 
 ---
 
-## Phase 7: Adaptive Quiz Engine — `[NOT STARTED]`
+## Phase 7: Adaptive Quiz Engine — `[IN PROGRESS: EXIT GATE NOT SATISFIED]`
 
 - **Dependencies:** Phase 4 & Phase 5 complete.
 - **Files Affected:** `backend/app/api/v1/quizzes.py`, `services/quizzes/*`, `repositories/quiz_repo.py`, `schemas/quiz.py`, `frontend/src/features/quizzes/*`, `services/quizzesApi.ts`.
@@ -126,7 +126,7 @@
 
 ---
 
-## Phase 8: Learning Analytics & Weakness Detection — `[NOT STARTED]`
+## Phase 8: Learning Analytics & Weakness Detection — `[IN PROGRESS: EXIT GATE NOT SATISFIED]`
 
 - **Dependencies:** Phase 5 & Phase 7 complete.
 - **Files Affected:** `backend/app/api/v1/analytics.py`, `services/analytics/*`, `repositories/analytics_repo.py`, `schemas/analytics.py`, `frontend/src/features/analytics/*`, `frontend/src/features/dashboard/*`.
@@ -140,7 +140,7 @@
 
 ---
 
-## Phase 9: Smart Revision Planner — `[NOT STARTED]`
+## Phase 9: Smart Revision Planner — `[IN PROGRESS: EXIT GATE NOT SATISFIED]`
 
 - **Dependencies:** Phase 8 complete.
 - **Files Affected:** `backend/app/api/v1/revision.py`, `services/revision/*`, `repositories/revision_repo.py`, `schemas/revision.py`, `frontend/src/features/revision/*`, `frontend/src/features/dashboard/*`.
@@ -154,7 +154,7 @@
 
 ---
 
-## Phase 10: Testing, Security Hardening & Deployment — `[NOT STARTED]`
+## Phase 10: Testing, Security Hardening & Deployment — `[IN PROGRESS: EXIT GATE NOT SATISFIED]`
 
 - **Dependencies:** Phases 1–9 complete; target hosting accounts configured.
 - **Files Affected:** `backend/Dockerfile`, `frontend/vercel.json`, `.github/workflows/ci.yml`, `frontend/tests/e2e/*.spec.ts`.

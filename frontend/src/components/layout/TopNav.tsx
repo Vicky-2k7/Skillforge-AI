@@ -1,5 +1,6 @@
 import { CalendarClock, FolderUp, Menu } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "@/app/auth";
 import { Button } from "@/components/ui/button";
 
 const ROUTE_TITLES: Record<string, { title: string; subtitle: string; group: string }> = {
@@ -52,6 +53,7 @@ const ROUTE_TITLES: Record<string, { title: string; subtitle: string; group: str
 
 export function TopNav({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
   const { pathname } = useLocation();
+  const { status: authStatus } = useAuth();
   const routeInfo = ROUTE_TITLES[pathname] ?? {
     title: "SkillForge AI",
     subtitle: "Your personal learning workspace.",
@@ -90,7 +92,7 @@ export function TopNav({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
       <div className="flex shrink-0 items-center gap-1.5">
         <span className="mr-1 hidden items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1 font-mono text-[9px] uppercase tracking-[0.1em] text-foreground-muted md:inline-flex">
           <span className="h-1.5 w-1.5 rounded-full bg-teal" aria-hidden="true" />
-          Local data
+          {authStatus === "authenticated" ? "Connected" : "Local data"}
         </span>
         <Button asChild variant="secondary" size="sm" className="hidden h-8 sm:inline-flex">
           <Link to="/revision" aria-label="Open revision planner">

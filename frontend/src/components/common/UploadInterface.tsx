@@ -8,14 +8,20 @@ import { validateDocumentFile } from "@/utils/fileValidation";
 
 interface UploadInterfaceProps {
   onFileValidated?: (file: File) => void;
+  onClear?: () => void;
   disabled?: boolean;
   disabledHint?: string;
+  hideSelectedFile?: boolean;
+  helperText?: string;
 }
 
 export function UploadInterface({
   onFileValidated,
+  onClear,
   disabled = false,
   disabledHint,
+  hideSelectedFile = false,
+  helperText = "Files are checked on this device for type and size before any upload is available.",
 }: UploadInterfaceProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -49,6 +55,7 @@ export function UploadInterface({
   const clearSelectedFile = () => {
     setSelectedFile(null);
     setValidationError(null);
+    onClear?.();
   };
 
   return (
@@ -82,7 +89,7 @@ export function UploadInterface({
           Drop a PDF, PPTX, or DOCX study file here
         </p>
         <p className="mt-1.5 max-w-md text-xs leading-relaxed text-foreground-secondary">
-          Files are checked on this device for type and size before any upload is available.
+          {helperText}
         </p>
         <Button
           type="button"
@@ -104,7 +111,7 @@ export function UploadInterface({
         </div>
       ) : null}
 
-      {selectedFile ? (
+      {selectedFile && !hideSelectedFile ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/25 bg-elevated/70 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />

@@ -1,61 +1,126 @@
-# SkillForge AI
+﻿# SkillForge AI
 
 > **Don't just study. Understand.**
 
-SkillForge AI is an AI-powered personalized learning platform that transforms uploaded study materials (PDF, PPTX, DOCX) into structured lessons, Socratic tutoring sessions, adaptive quizzes, weakness diagnostics, and spaced-repetition revision plans.
+SkillForge AI is a learning workspace for turning a learner's own study material into grounded summaries, concepts, study guides, flashcards, questions, tutoring, assessments, analytics, and revision plans. The product supports PDF, PPTX, and DOCX ingestion through a TypeScript frontend and a Python API/worker, with PostgreSQL/Supabase and Gemini or OpenAI for connected operation.
 
-## Current Project Status
+## Implementation status
 
-**Phases 0 and 1 are complete; Phase 2 has not started.** Phase 1 delivered the React/Vite frontend foundation, UI shells, client-side form and file validation, and shared components. The backend is still scaffolding: API routes, Supabase authentication/database integration, and document processing are not implemented. The SQL migration defines a proposed 20-table database, including backend-only `quiz_question_answers`, and has not been applied.
+The repository contains the frontend, FastAPI services, document worker, SQL migrations, and connected-mode screens for the nine product modules and 14 document-intelligence tools. The frontend and backend have local automated coverage, but connected operation is **not verified end-to-end** in this checkout: Supabase, PostgreSQL, private Storage, and AI credentials are not configured. Without those services, the frontend runs in honest local mode and AI/document actions that require backend data remain unavailable.
 
-## Repository Structure
+See [the completion tracker](docs/COMPLETION_TRACKER.md) for acceptance status, exact verification evidence, and the remaining configuration checklist. Do not treat local fake-backed tests as live provider or production evidence.
+
+## Product modules
+
+- Dashboard and My Library for subjects, documents, processing status, and source access.
+- Learning Studio with Smart Summary, Keywords and Concepts, Smart Glossary, Formula Extraction, Concept Maps, Tables and Comparisons, Study Guide, Flashcards, Practice Questions, Ask Your PDF, Document Comparison, Exam Preparation, Explain This Passage, and Knowledge Gap Detection.
+- Socratic AI Tutor with Socratic, Concept Check, and Exam Prep modes.
+- Adaptive Quizzes with generation, answer submission, grading, review, and mastery updates.
+- Learning Analytics and Weakness Detection based on recorded assessments and sessions.
+- Revision Planner with manual tasks and spaced-repetition scheduling.
+- Profile and Settings for account and learning preferences.
+
+These are implemented in the frontend/backend code. Live authentication, document processing, AI generation, persistence, and user-isolation flows still require connected services and dedicated test accounts.
+
+## Repository structure
 
 ```text
-skillforge-ai/
-├── frontend/                  # React + TypeScript + Vite feature-based application
-├── backend/                   # FastAPI and worker scaffolding; functional implementation is planned
-├── supabase/
-│   ├── migrations/            # Proposed 20-table PostgreSQL + pgvector + RLS schema
-│   └── seed.sql               # Development seed template (regular SQL file; see deviation note)
-├── docs/
-│   ├── PRODUCT_SPEC.md              # Product vision, 9 core modules, dark UI design system
-│   ├── REPOSITORY_STRUCTURE.md      # Complete folder tree & created vs planned audit
-│   ├── ARCHITECTURE.md              # System, frontend, backend, worker & deployment architecture
-│   ├── ARCHITECTURE_AND_SECURITY.md # E2E flows, RAG, security controls, open decisions & risks
-│   ├── DATABASE.md                  # Complete schema, ER diagram, indexes & RLS policies
-│   ├── API.md                       # Versioned /api/v1/ REST & streaming contract specifications
-│   ├── AI_SYSTEM.md                 # Provider-independent AI orchestration, RAG, Tutor, Quiz & SM-2
-│   ├── DEVELOPMENT_PLAN.md          # Phased implementation roadmap (Phases 0–10)
-│   ├── SECURITY.md                  # Auth, RLS, storage, validation, quotas & threat model
-│   └── TESTING.md                   # Frontend, backend, E2E & AI grounding verification strategy
-├── .env.example               # Environment configuration template (no secrets)
-├── .gitignore
-├── docker-compose.yml         # Local backend, worker & optional frontend orchestration
-└── README.md
+frontend/                 React + TypeScript + Vite application
+backend/                  FastAPI API, services, and document worker
+supabase/migrations/      PostgreSQL, pgvector, constraints, and RLS migrations
+docs/                     Product, architecture, API, database, security, testing, audit, and status documents
+.env.example              Environment reference with empty secret values
+docker-compose.yml        Local API, worker, and optional frontend orchestration
 ```
 
-### Structure Deviation Note
-- `supabase/seed.sql` is created as a regular `.sql` file rather than a `seed.sql/` directory so it remains compatible with PostgreSQL and the Supabase CLI (`supabase db reset`).
+## Technology
 
-## Documentation Index
+- **Frontend:** TypeScript, React, Vite, Tailwind CSS, React Router, TanStack Query, Zod, Recharts, PDF.js.
+- **Backend:** Python, FastAPI, Pydantic, SQLAlchemy, PostgreSQL, private Supabase Storage, background document worker.
+- **AI:** Provider abstraction for Gemini and OpenAI text generation and embeddings. Keys are backend-only.
+- **Deployment:** Vercel frontend, separately hosted FastAPI and worker containers, Supabase Auth/PostgreSQL/Storage. No protected deployment URL is published here.
 
-| Document | Focus |
-| :--- | :--- |
-| [Product Specification](docs/PRODUCT_SPEC.md) | Vision, target learners, 9 integrated modules, dark design tokens |
-| [Repository Structure](docs/REPOSITORY_STRUCTURE.md) | Complete tree, folder purposes, created vs. planned file audit |
-| [System Architecture](docs/ARCHITECTURE.md) | Monorepo layout, frontend/backend layers, job queue, dependencies |
-| [Architecture & Security Review](docs/ARCHITECTURE_AND_SECURITY.md) | End-to-end flows, RAG, security controls, open decisions & risks |
-| [Database Design](docs/DATABASE.md) | ER diagram, 20 PostgreSQL/pgvector tables including backend-only `quiz_question_answers`, composite FKs, RLS policies |
-| [API Specification](docs/API.md) | `/api/v1/` contracts, payloads, auth rules, SSE streaming, errors |
-| [AI & RAG System](docs/AI_SYSTEM.md) | Provider abstraction, 13-step ingestion, Socratic tutor, SM-2 & mastery |
-| [Security Architecture](docs/SECURITY.md) | JWT verification, RLS, signed URLs, quotas, rate limits, redaction |
-| [Testing Strategy](docs/TESTING.md) | Vitest, Pytest, Playwright, AI source-grounding verification |
-| [Development Plan](docs/DEVELOPMENT_PLAN.md) | Ordered Phases 0–10 with tasks, acceptance criteria & test gates |
+## Local setup
 
-## Technology Stack
+Prerequisites: Node.js 22.13+, Python 3.11+, and pip. The combined [`.env.example`](.env.example) is a reference, not a ready-to-run configuration.
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, shadcn/ui, React Router, TanStack Query, React Hook Form, Zod, Recharts, Lucide React, PDF.js
-- **Backend (planned):** Python, FastAPI, Pydantic, modular services, Pytest
-- **Database & Infra (planned):** Supabase (PostgreSQL, pgvector, Auth, private storage, Row Level Security)
-- **AI Layer:** Provider-independent orchestration supporting Gemini API and OpenAI API
-- **Deployment:** Vercel (Frontend), Independently Hosted FastAPI + Background Worker, Supabase Cloud
+1. Configure backend values in a root `.env` or `backend/.env`. Set `DATABASE_URL`, Supabase URL and backend keys, CORS origins, and at least one server-side AI key. Migration 0003 provisions the private `study-materials` Storage bucket and owner policy. Never place service-role or AI keys in the frontend.
+2. Create `frontend/.env.local` with only these public browser settings:
+
+   ```dotenv
+   VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1
+   VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+   VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
+   ```
+
+3. Apply [`0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql), [`0002_document_intelligence.sql`](supabase/migrations/0002_document_intelligence.sql), and [`0003_private_storage_policies.sql`](supabase/migrations/0003_private_storage_policies.sql) in order to a development database. Do not apply migrations to production until they have been reviewed for that environment.
+4. Start the frontend:
+
+   ```bash
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+
+5. Start the API and worker in separate terminals:
+
+   ```bash
+   cd backend
+   python -m venv .venv
+   # Windows PowerShell
+   .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+   .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+   ```
+
+   In another terminal, from `backend/`:
+
+   ```bash
+   .\.venv\Scripts\python.exe -m app.workers.document_worker
+   ```
+
+   On macOS/Linux, use `./.venv/bin/python` in place of `./.venv/Scripts/python.exe`.
+
+With missing backend configuration, health/readiness endpoints return an explicit configuration error and connected features are not available. Do not count that state as successful AI or storage operation.
+
+## Verification commands
+
+Frontend (`frontend/`):
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm audit --audit-level=moderate
+```
+
+Backend (`backend/`):
+
+```bash
+./.venv/Scripts/python.exe -m pytest -q
+./.venv/Scripts/python.exe -m ruff check app tests
+./.venv/Scripts/python.exe -m pip_audit -r requirements.txt
+```
+
+The current backend suite uses deterministic fakes. It does not call a real Supabase project or AI provider. Docker-based checks require a running Docker engine:
+
+```bash
+docker compose up --build
+```
+
+## Deployment
+
+Build the frontend with the Vercel project’s protected access settings preserved. The repository includes a [`render.yaml` Blueprint](render.yaml) for a free, sleeping API and a separate Starter worker; the worker is a paid recurring service. Review the current provider price before creating it. Deploy the API and worker from the shared [`backend/Dockerfile`](backend/Dockerfile), configure secrets only in host secret settings, use HTTPS and exact CORS origins, and keep production data separate from test data. The current deployment and live-service status is **not verified**. Follow the ordered [external configuration guide](docs/EXTERNAL_CONFIGURATION_GUIDE.md) after reviewing the [completion tracker](docs/COMPLETION_TRACKER.md).
+
+## Documentation
+
+- [Product Specification](docs/PRODUCT_SPEC.md)
+- [Development Plan](docs/DEVELOPMENT_PLAN.md)
+- [Architecture](docs/ARCHITECTURE.md) and [Architecture & Security](docs/ARCHITECTURE_AND_SECURITY.md)
+- [Document Intelligence](docs/DOCUMENT_INTELLIGENCE.md)
+- [API](docs/API.md) and [Frontend/Backend Integration](docs/FRONTEND_BACKEND_INTEGRATION.md)
+- [Database](docs/DATABASE.md), [AI System](docs/AI_SYSTEM.md), and [Security](docs/SECURITY.md)
+- [Functionality Audit](docs/FUNCTIONALITY_AUDIT.md), [Full Stack Audit](docs/FULL_STACK_AUDIT.md), and [Testing](docs/TESTING.md)
+- [External Configuration Guide](docs/EXTERNAL_CONFIGURATION_GUIDE.md) — ordered Supabase, AI provider, hosting, cost, and live verification steps.
+- [Backend setup and operations](backend/README.md)
+- [Completion Tracker](docs/COMPLETION_TRACKER.md)

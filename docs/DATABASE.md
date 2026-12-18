@@ -1,7 +1,7 @@
 # SkillForge AI — Database Design Review
 
 **Implementation Status:** `[SQL MIGRATION WRITTEN — NOT YET APPLIED]`  
-Authoritative DDL: [`supabase/migrations/0001_initial_schema.sql`](../supabase/migrations/0001_initial_schema.sql)  
+Authoritative DDL: [`0001_initial_schema.sql`](../supabase/migrations/0001_initial_schema.sql), [`0002_document_intelligence.sql`](../supabase/migrations/0002_document_intelligence.sql), and [`0003_private_storage_policies.sql`](../supabase/migrations/0003_private_storage_policies.sql)
 Seed Template: [`supabase/seed.sql`](../supabase/seed.sql)  
 Target Engine: **Supabase PostgreSQL 15+ with `pgcrypto` and `pgvector` extensions** (no Supabase project connected yet).
 
@@ -41,6 +41,17 @@ erDiagram
     QUIZ_ATTEMPTS ||--o{ QUIZ_RESPONSES : "records"
     QUIZ_QUESTIONS ||--o{ QUIZ_RESPONSES : "answered in"
 
+    PROFILES ||--o{ DOCUMENT_INSIGHTS : "owns"
+    DOCUMENTS ||--o{ DOCUMENT_INSIGHTS : "analyzes"
+    DOCUMENTS ||--o{ FLASHCARDS : "teaches with"
+    DOCUMENTS ||--o| STUDY_GUIDES : "guides"
+    PROFILES ||--o{ DOCUMENT_COMPARISONS : "owns"
+    DOCUMENTS ||--o{ DOCUMENT_COMPARISONS : "compares"
+    WORKER_HEARTBEATS {
+        text worker_id PK
+        timestamptz last_seen_at
+    }
+
     TOPICS ||--o{ TUTOR_SESSIONS : "guides"
     TUTOR_SESSIONS ||--o{ TUTOR_MESSAGES : "persists"
 
@@ -51,7 +62,7 @@ erDiagram
 
 ---
 
-## 2. Complete Proposed Table Definitions (20 Tables)
+## 2. Initial Schema Table Definitions (20 Tables)
 
 > **Cross-User & Parent-Scope Integrity (Composite Foreign Keys):** Parent tables declare `UNIQUE (user_id, id)` (and `UNIQUE (user_id, subject_id, id)` / `UNIQUE (user_id, quiz_set_id, id)` where applicable). Child tables enforce composite foreign keys—making it impossible at the PostgreSQL constraint layer for a record owned by User B to reference User A's subject, document, topic, lesson, quiz set, attempt, question, or tutor session. Nullable relationships (`document_id`, `chapter_id`, `topic_id`, `lesson_id`, `source_quiz_attempt_id`) use PostgreSQL 15+ column-level `ON DELETE SET NULL (<col>)` so deleting an optional reference preserves `user_id` and historical study metrics.
 
@@ -422,6 +433,21 @@ erDiagram
 
 ---
 
+### Additional tables in migration 0002
+
+Migration `0002_document_intelligence.sql` adds five tables to the initial 20-table schema:
+
+| Table | Purpose and ownership controls |
+| :--- | :--- |
+| `document_insights` | Structured, scoped document analysis payloads; unique per user, document, insight type, and scope; composite ownership FK to the document. |
+| `flashcards` | Manual or AI-generated cards with optional source page/chunk; owner-scoped and deleted with the source document. |
+| `study_guides` | Editable Markdown guides, structured sections, and source citations; one per user/document. |
+| `document_comparisons` | Persisted comparisons between two distinct documents owned by the same user. |
+| `worker_heartbeats` | Worker liveness and current job metadata; RLS is enabled and no client policies are granted. |
+
+The complete schema therefore contains 25 tables across migrations 0001 and 0002. Migration
+`0003_private_storage_policies.sql` provisions the private Storage bucket and owner-folder policy.
+
 ## 3. Indexes & Vector Search
 
 | Index Name | Table & Definition | Purpose |
@@ -455,14 +481,16 @@ Filters strictly by `dc.user_id = filter_user_id` plus optional `subject_id`, `d
 
 ## 4. Supabase Row Level Security (RLS) & Isolation Design
 
-`ENABLE ROW LEVEL SECURITY` is enabled on **all 20 tables**.
+`ENABLE ROW LEVEL SECURITY` is enabled on all **25 tables** created across migrations 0001 and 0002. The backend-only answer and worker tables have no client read policies.
 
 | Table(s) | `authenticated` Policy | Protection Guarantee |
 | :--- | :--- | :--- |
 | `profiles` | `SELECT` & `UPDATE` where `auth.uid() = id`; `INSERT` only via `SECURITY DEFINER` trigger `handle_new_user()` | Prevents user impersonation or profile creation spoofing |
 | `learning_preferences`, `subjects`, `documents`, `lessons`, `learning_sessions`, `quiz_sets`, `tutor_sessions`, `tutor_messages`, `revision_tasks` | `ALL` (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) where `auth.uid() = user_id` (`USING` + `WITH CHECK`) | User A can never read, modify, or reassign rows to User B |
+| `document_insights`, `flashcards`, `study_guides`, `document_comparisons` | `ALL` where `auth.uid() = user_id` (`USING` + `WITH CHECK`) | Owner-scoped generated content, additionally constrained to the user's source documents |
 | `chapters`, `topics`, `document_chunks`, `quiz_questions`, `quiz_attempts`, `quiz_responses`, `topic_mastery`, `ai_usage`, `processing_jobs` | `SELECT` only (`auth.uid() = user_id`) | Prevents clients from altering chunks, forging quiz grades/attempts, inflating mastery, clearing AI usage, or hijacking worker jobs |
 | **`quiz_question_answers`** | **ZERO policies for `anon` or `authenticated`** (deny-by-default) | **Database-enforced answer-key isolation:** learners cannot fetch `correct_answer`, `grading_rubric`, or `explanation` via PostgREST before evaluation |
+| `worker_heartbeats` | **ZERO client policies** (service role only) | Worker liveness data is not exposed to learners |
 
 ### FastAPI Database Session Strategy (Dual-Role Defense-in-Depth)
 - **User-Scoped Session (`get_user_db`):** Ordinary user requests execute inside a transaction setting `SET LOCAL ROLE authenticated; SELECT set_config('request.jwt.claim.sub', :uid, true); SELECT set_config('request.jwt.claim.role', 'authenticated', true);`. Because `SET LOCAL` is transaction-scoped, it works safely with PgBouncer transaction pooling and enforces PostgreSQL RLS **in addition to** repository `WHERE user_id = :uid` checks.
@@ -473,10 +501,10 @@ Filters strictly by `dc.user_id = filter_user_id` plus optional `subject_id`, `d
 ## 5. Document Storage, Upload Reliability & Processing-Job Design
 
 ### Private Storage Design
-- **Bucket:** `study-materials` (`public = false`, `file_size_limit = 26214400` [25 MiB], allowed MIME types for PDF/PPTX/DOCX), declared in `supabase/seed.sql`.
+- **Bucket:** `study-materials` (`public = false`, `file_size_limit = 26214400` [25 MiB], allowed MIME types for PDF/PPTX/DOCX), provisioned by migration 0003 and the development seed template.
 - **Object Key Convention:** `<user_id>/<subject_id>/<document_id>/<sanitized_filename>`.
-- **Storage RLS Policy (required when provisioning Supabase Cloud):** Restrict `storage.objects` where `bucket_id = 'study-materials' AND (storage.foldername(name))[1] = auth.uid()::text`.
-- **Viewer Access:** `GET /api/v1/documents/{id}/download-url` validates ownership and returns a 15-minute signed URL for PDF.js.
+- **Storage RLS Policy:** Migration 0003 restricts `storage.objects` to `bucket_id = 'study-materials' AND (storage.foldername(name))[1] = auth.uid()::text`. The policy has not been applied or tested against a Supabase project in this worktree.
+- **Viewer Access:** PDF.js uses `GET /api/v1/documents/{id}/file`; the API validates ownership and streams private bytes with `Cache-Control: private, no-store`. `GET /download-url` is an optional 15-minute signed-URL endpoint and is not used by the current reader.
 
 ### Upload Reliability: Compensating Cleanup, Duplicates & Retries
 1. **Duplicate Detection:** Compute SHA-256 while streaming upload. Partial unique index `uq_documents_user_subject_checksum` prevents active duplicate uploads inside the same subject (`409 DUPLICATE_DOCUMENT`), while permitting re-upload if a previous upload `failed`.
