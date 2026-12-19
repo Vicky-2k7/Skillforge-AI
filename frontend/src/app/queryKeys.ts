@@ -43,5 +43,7 @@ export const queryKeys = {
     preferences: ["local", "preferences"] as const,
     quizDrafts: ["local", "quiz-drafts"] as const,
     studyNotes: (documentId: string) => ["local", "study-notes", documentId] as const,
+    studyNoteIndex: ["local", "study-notes", "index"] as const,
+    flashcards: (documentId: string) => ["local", "flashcards", documentId] as const,
   },
 };

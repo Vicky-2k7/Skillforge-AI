@@ -58,8 +58,8 @@
   /* Slate-500 lifted a step so 10–11px labels keep a 4.5:1+ ratio on canvas */
   --text-muted: #7c8a9e;
 
-  --radius-control: 0.7rem;
-  --radius-panel: 1rem;
+  --radius-control: 0.6rem;
+  --radius-panel: 0.85rem;
   --shadow-panel: 0 18px 44px rgb(2 6 12 / 0.45);
 }
 
@@ -83,7 +83,7 @@
   body {
     min-width: 320px;
     font-size: 14px;
-    line-height: 1.55;
+    line-height: 1.5;
   }
 
   h1,
@@ -107,6 +107,38 @@
   }
 }
 
+@layer components {
+  /* Core workspace panel: one border, one surface, no shadow. */
+  .panel {
+    @apply rounded-xl border border-border bg-surface;
+  }
+
+  .panel-head {
+    @apply flex items-center justify-between gap-3 border-b border-border px-4 py-3;
+  }
+
+  /* Small uppercase metadata label used above headings and in table headers. */
+  .eyebrow {
+    @apply text-[10px] font-semibold uppercase tracking-[0.15em] text-foreground-muted;
+  }
+
+  .meta {
+    @apply font-mono text-[10px] uppercase tracking-[0.1em] text-foreground-muted;
+  }
+
+  .data-row {
+    @apply flex items-center justify-between gap-3 border-b border-border/70 px-4 py-2.5 last:border-b-0;
+  }
+
+  .stat-value {
+    @apply font-heading text-[22px] font-bold leading-none tracking-tight text-foreground tabular-nums;
+  }
+
+  .link-quiet {
+    @apply inline-flex items-center gap-1.5 rounded text-[11px] font-medium text-primary-soft transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary;
+  }
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
@@ -117,16 +149,15 @@
 }
 
 ::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: var(--bg-canvas);
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
-  border: 2px solid var(--bg-canvas);
   border-radius: 999px;
   background: var(--border-strong);
 }
@@ -142,6 +173,21 @@
 
 .scrollbar-hidden::-webkit-scrollbar {
   display: none;
+}
+
+@keyframes sf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: sf-rise 180ms ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {

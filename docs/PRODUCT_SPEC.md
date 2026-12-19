@@ -2,9 +2,13 @@
 
 > **Tagline:** Don't just study. Understand.
 
+**Current status:** Phase 1 frontend prototype. See [§4.3 Prototype and backend availability](#43-prototype-and-backend-availability) and [`FUNCTIONALITY_AUDIT.md`](FUNCTIONALITY_AUDIT.md). No backend, database, storage, auth or AI provider is connected.
+
 ## 1. Product Vision & Target Audience
 
 SkillForge AI is an AI-powered personalized learning platform that transforms static, uploaded study materials (PDFs, PowerPoint decks, Word documents) into structured, interactive, source-grounded learning workflows. Unlike generic AI chatbots that hallucinate answers without context or give away solutions prematurely, SkillForge AI anchors every explanation, Socratic dialogue, quiz question, weakness diagnostic, and spaced-repetition schedule to the learner's own material and measured comprehension.
+
+The long-term vision is an **Intelligent Learning Workspace**: "Upload your learning material. SkillForge transforms it into an organized knowledge system that helps you understand, practise and retain what you learn." One processed document powers summaries, concepts, glossary, formulas, concept maps, study guides, flashcards, quizzes, tutoring, search and revision without reprocessing the file for every tool (see [`DOCUMENT_INTELLIGENCE.md`](DOCUMENT_INTELLIGENCE.md)).
 
 ### Target Personas
 
@@ -28,123 +32,124 @@ Profile & Learning Preferences
       ├── Document (PDF / PPTX / DOCX in private storage)
       │    ├── Chapter (detected structural sections + page ranges)
       │    │    └── Topic (atomic learnable concepts)
-      │    └── Document Chunk (overlapping text + 1536-d pgvector embedding + page_number)
+      │    ├── Document Chunk (overlapping text + 1536-d pgvector embedding + page_number)
+      │    └── Document Insights (summaries, keywords, glossary, formulas, tables, concept edges, gaps)
       ├── Lesson & Learning Session (generated explanations, depth, study duration)
+      ├── Study Guide & Flashcards (generated or user-edited, linked to source pages)
       ├── Tutor Session & Messages (Socratic turns, hint levels, misconceptions)
       ├── Quiz Set, Questions, Attempts & Responses (grounded MCQs + short answers)
       ├── Topic Mastery (real-time accuracy, mastery score, weakness classification)
       └── Revision Task (SM-2 spaced repetition schedule driven by recall quality)
 ```
 
-No module maintains isolated or mocked metrics. Completing a lesson, verifying understanding with the Socratic tutor, or submitting a quiz immediately updates the shared topic mastery and revision schedule visible on the Dashboard and Analytics views.
+No module maintains isolated or mocked metrics. Once the backend exists, completing a lesson, verifying understanding with the Socratic tutor, or submitting a quiz will immediately update the shared topic mastery and revision schedule visible on the Dashboard and Analytics views. In the Phase 1 frontend, only device-local records exist (subjects, document metadata, notes, flashcards, revision tasks, quiz setups, preferences); they are never shown as server data.
+
+### 2.1 Document Intelligence
+
+Document intelligence is a connected set of fourteen tools inside Learning Studio, not fourteen unrelated dashboard cards:
+
+- **Understand:** Smart summary, concept map, study guide, exam preparation
+- **Extract:** Keywords & concepts, smart glossary, formulas & equations, tables & comparisons
+- **Practise:** Flashcards, practice questions, knowledge gaps
+- **Ask:** Ask your PDF, compare documents, explain this passage
+
+One processing pipeline (validation → extraction/OCR → chapters/topics → chunking → keyword extraction → embeddings → structured insights) feeds all tools. Every output keeps document, page and chunk references where available. `Ask your PDF` answers only from retrieved chunks and refuses when nothing supports an answer. Knowledge gaps come from measured concept coverage, never from unverified guesses. Exam preparation never predicts real examination questions. Full design: [`DOCUMENT_INTELLIGENCE.md`](DOCUMENT_INTELLIGENCE.md).
 
 ---
 
 ## 3. Application Modules
 
-### 3.1 Dashboard
-- **Purpose:** Daily mission control showing real study continuity without visual clutter.
-- **Data Shown (Zero Fabricated Metrics):**
-  - Due & overdue revision tasks for today (`revision_tasks`).
-  - Recent documents and active ingestion job progress (`documents`, `processing_jobs`).
-  - Weak topics spotlight ranked by lowest `mastery_score` (`topic_mastery`).
-  - Real study time & quiz accuracy summary (`learning_sessions`, `quiz_attempts`).
-  - Empty states for new users that route directly to creating a Subject and uploading a first Document.
+### 3.1 Dashboard — Learning Command Center
+- **Purpose:** Daily command center built from real records, with a compact, dense composition.
+- **Phase 1 behaviour:** Real local counts for documents, subjects, study notes, quiz setups, and revisions due. Recent documents link straight to Learning Studio. Recommendations are derived from actual local state. Revision queue reads local tasks and lets due tasks be completed. A separate onboarding block appears for an empty workspace. Assessed topics, mastery and study time stay `—` with written reasons.
+- **Backend target:** Due/overdue review tasks, ingestion progress, weak-topic spotlight, real study time and quiz accuracy.
 
-### 3.2 My Library
-- **Purpose:** Organize study material by Subject and manage document ingestion lifecycle.
-- **Capabilities:**
-  - Create, edit, and delete Subjects (with color/icon metadata and syllabus target).
-  - Drag-and-drop or file-picker upload for `.pdf`, `.pptx`, and `.docx` (validated client-side and server-side).
-  - Live polling/status badges for processing jobs (`pending`, `processing` with step indicator, `completed`, `failed` with actionable error message and retry action).
-  - Inspect extracted document structure (chapters, detected topics, page count) and safely delete documents (cascading chunks and storage objects).
+### 3.2 My Library — Document and Knowledge Library
+- **Purpose:** Dense document-management workspace organized by Subject.
+- **Phase 1 behaviour:** Create, edit and delete local subjects (name, description, accent, duplicate check). Search, filter (subject, upload status) and sort documents. Real picker and drag-and-drop validation for `.pdf`, `.pptx`, `.docx` (extension, MIME, empty, 25 MB). A document inspector separates **Selected locally → Validated locally → Uploaded to backend → Processing completed**; local records always read "Validated locally" and "Not uploaded". Removing a document removes its local notes and flashcards.
+- **Backend target:** Private storage upload, server-side magic-byte validation, processing jobs with progress and retry, cascading delete.
 
-### 3.3 Learning Studio
-- **Purpose:** Deep, distraction-free study workspace pairing source material with adaptive AI explanations.
-- **Capabilities:**
-  - Split-pane layout: **PDF.js** viewer (loaded via short-lived signed URL) alongside structured AI lesson viewer (with topic selector sidebar).
-  - Explanation depth switching (`beginner`, `intermediate`, `advanced` / `exam_focused`) persisted per lesson or preference.
-  - Structured lesson blocks: Core Intuition, Key Principles, Worked Examples, Common Pitfalls, Summary Takeaways.
-  - Inline clickable source citations (`[p. 12]`) that scroll/jump the PDF viewer directly to the cited page.
-  - Active study session tracker logging real `duration_seconds`, student notes, and comprehension self-rating.
+### 3.3 Learning Studio — Document Analysis and Study Workspace
+- **Purpose:** Editorial three-panel workspace pairing a source document with document-intelligence tools.
+- **Phase 1 behaviour:** Left panel holds source selection, chapter/topic placeholder and the 14-tool registry. Centre panel shows the active tool with real controls and honest dependency states. Right panel holds selected-source context, per-document study notes (same draft as the Study guide tool) and extracted-knowledge counts. Panels collapse on desktop; mobile uses a scrolling tool strip. Document and tool are stored in the URL (`?doc=&tool=`). Working locally: notes/study guide, manual flashcards (create, reveal, edit, delete). Backend-only results are disabled or honest and never simulated.
+- **Backend target:** PDF.js viewer via signed URL, extracted chapter/topic navigation, generated lessons, clickable citations, study-session tracking.
 
-### 3.4 Socratic AI Tutor
-- **Purpose:** Active dialogue that builds genuine reasoning rather than passive copy-pasting.
-- **Capabilities:**
-  - Start sessions scoped to a Subject, Document, or specific Topic in modes (`socratic`, `concept_check`, `exam_prep`).
-  - Guided questioning: asks probing follow-up questions, evaluates the learner's reply, detects misconceptions, and withholds full direct answers until reasoning progresses or the student explicitly requests escalation.
-  - Progressive Hint System (Levels 1–3: Nudge -> Structural Clue -> Guided Breakdown).
-  - Persisted conversation threads (`tutor_sessions`, `tutor_messages`) with clickable document citations.
+### 3.4 Socratic AI Tutor — Guided Learning Environment
+- **Purpose:** Focused conversational learning space with session context.
+- **Phase 1 behaviour:** Socratic, Concept check and Exam prep modes change the workspace and stay for the browser session (`sessionStorage`), along with source document and topic. A context rail shows mode, subject, source, topic, guidance style and learning-progression stages. Empty prompts keep Send disabled; submit states "No message was sent", keeps the draft, and shows no sample answer.
+- **Backend target:** Socratic dialogue state machine, misconception detection, progressive hints (1–3), persisted sessions, clickable citations.
 
-### 3.5 Adaptive Quiz Engine
-- **Purpose:** Measure recall and conceptual application against source documents.
-- **Capabilities:**
-  - Configure quiz sets by Subject, Document, or Topic(s), difficulty (`easy`, `medium`, `hard`, `adaptive`), question count, and mix (`mcq`, `short_answer`, `mixed`).
-  - Interactive quiz runner tracking response time and saving progress.
-  - Deterministic grading for MCQs + structured AI rubric evaluation for short-answer responses (detecting partial credit and underlying misconceptions).
-  - Post-attempt review showing correct answers, grounded explanations, and exact source page references.
+### 3.5 Adaptive Quizzes — Assessment Workspace
+- **Purpose:** Assessment-first interface that separates configuration from generated quizzes.
+- **Phase 1 behaviour:** Builder covers subject scope, difficulty, format, question count (1–50), source-reference and explanation settings. Saved setups persist locally with a "Not generated" badge; "Generate questions" is disabled with a reason. "Attempt history" stays at 0 attempts and explains that a setup is not a quiz.
+- **Backend target:** Topic-level scope, grounded question generation, interactive runner, deterministic MCQ grading, short-answer rubric, atomic submission, post-attempt review with source pages.
 
-### 3.6 Learning Analytics
-- **Purpose:** Transparent evidence of progress over time derived strictly from recorded activity.
-- **Capabilities:**
-  - Overall mastery distribution across subjects and topics.
-  - Time-series accuracy trends (`quiz_attempts` over selected window).
-  - Study time breakdown by subject (`learning_sessions`).
-  - AI usage & daily quota visibility (`ai_usage`) so learners understand resource limits cleanly.
+### 3.6 Learning Analytics — Learning Performance
+- **Purpose:** Transparent evidence of progress derived strictly from recorded activity.
+- **Phase 1 behaviour:** 7/30/90-day window tabs change the visible copy and counts. Local totals show documents, notes, revision tasks and quiz setups. Subject coverage shows real notes coverage. Accuracy, study time, trend chart and graded attempts stay in honest empty states; no estimates are drawn.
+- **Backend target:** Mastery distribution, accuracy trends, study time by subject, AI usage and quota visibility.
 
-### 3.7 Weakness Detection
-- **Purpose:** Pinpoint exactly *what* the learner misunderstands and prescribe immediate remediation.
-- **Capabilities:**
-  - Automated classification of topics (`critical`, `moderate`, `none`) based on weighted recent quiz accuracy, difficulty, and repeated mistakes.
-  - Displays recurring misconception tags identified from `quiz_responses` and `tutor_messages`.
-  - Direct functional remediation actions per weak topic: "Re-explain in Studio", "Practice with Tutor", or "Take Targeted Remedial Quiz".
+### 3.7 Weakness Detection — Knowledge Diagnostics
+- **Purpose:** Pinpoint what the learner misunderstands and prescribe the next action.
+- **Phase 1 behaviour:** Severity distribution (Critical/Moderate/On track) and assessed-topic count show 0 with thresholds. All/Critical/Moderate filters change the list title, count label and empty text. A diagnostic rail explains how a gap is confirmed. Links open Studio, Tutor, Quiz and Analytics.
+- **Backend target:** Mastery-based classification, misconception tags, direct remediation actions per weak topic.
 
-### 3.8 Smart Revision Planner
-- **Purpose:** Ensure long-term retention through SM-2 spaced repetition.
-- **Capabilities:**
-  - Automated scheduling of `revision_tasks` upon lesson completion or weak quiz performance.
-  - Categorized views: Overdue, Due Today, Upcoming Schedule.
-  - Completion flow captures recall quality (`0–5` scale) or links directly to a quick verification quiz, computing the next `interval_days` and `ease_factor`.
-  - Manual reschedule control (`PATCH /revision/{id}/reschedule`) allowing learners to shift dates around exam timelines without breaking interval tracking.
+### 3.8 Revision Planner — Recall and Revision Management
+- **Purpose:** Calendar and task-management workspace for review.
+- **Phase 1 behaviour:** Stat strip (due today, overdue, upcoming, completed), list with live filter tabs, manual create, complete, reschedule and delete with confirmations. Calendar shows tasks on their day; day clicks open the create dialog pre-filled; month navigation and Today work. Labels state manual scheduling; automatic spaced review is explicitly not active. Dashboard counts read the same tasks.
+- **Backend target:** Automated SM-2 scheduling, recall-quality capture (0–5), interval updates, reschedule API.
 
-### 3.9 User Profile & Settings
-- **Purpose:** Personalize pedagogy and manage account security.
-- **Capabilities:**
-  - Profile metadata (full name, learner category, timezone).
-  - Learning preferences (default explanation depth, preferred quiz difficulty, daily study goal in minutes, tutor hint strictness).
-  - Session management and sign-out via Supabase Auth.
+### 3.9 Profile & Settings — Personalization and Preferences
+- **Purpose:** Compact configuration with a section index.
+- **Phase 1 behaviour:** Section index scrolls to profile, learning preferences, tutor guidance and local-storage notes. Full name, learner category, IANA timezone, default depth, preferred quiz difficulty, daily goal (5–720 minutes) and guidance style validate and save in this browser. Saved values reload, show a saved badge and drive Studio depth and Quiz difficulty defaults.
+- **Backend target:** Account profile and preference sync across devices, session management and sign-out via Supabase Auth.
 
 ---
 
-## 4. Design System & Visual Direction
+## 4. Design System & Visual Direction — "Midnight Teal"
 
-SkillForge AI uses a **dark-first, precision educational technology aesthetic** designed for multi-hour reading and focus without eye strain.
+SkillForge AI uses a **dark-first, precision learning-workspace aesthetic** designed for multi-hour reading and focus without eye strain. It takes information density and hierarchy discipline from premium tools (Linear, Notion, Raycast) while keeping its own Midnight Teal identity. Each module has its own composition instead of repeating one card grid.
 
 ### 4.1 Color Tokens
 
 | Role | Token | Hex / Value | Usage |
 | :--- | :--- | :--- | :--- |
-| Canvas Background | `--bg-canvas` | `#09090B` | Main viewport background |
-| Primary Surface | `--bg-surface` | `#111115` | Cards, panels, sidebar, modals |
-| Elevated Surface | `--bg-elevated` | `#18181B` | Inputs, hover states, nested blocks |
-| Subtle Border | `--border-subtle` | `#27272A` | 1px card/divider borders |
-| Strong Border | `--border-strong` | `#3F3F46` | Active inputs, focused cards |
-| Primary Accent | `--accent-primary` | `#7C3AED` | Primary CTAs, active nav indicator, key focus rings |
-| Primary Accent Hover | `--accent-primary-hover` | `#6D28D9` | Button hover states |
-| Secondary Accent (Cyan) | `--accent-cyan` | `#06B6D4` | Source citations, active study timer, RAG badges |
-| Secondary Accent (Blue) | `--accent-blue` | `#3B82F6` | Informational metrics, secondary chart series |
-| Success / Mastered | `--status-success` | `#10B981` | Mastered topics, correct answers, completed jobs |
-| Warning / Moderate | `--status-warning` | `#F59E0B` | Moderate weakness, due today, processing jobs |
-| Critical / Error | `--status-danger` | `#F43F5E` | Critical weak topics, failed jobs, incorrect answers |
-| Text Primary | `--text-primary` | `#FAFAFA` | Headings, primary content |
-| Text Secondary | `--text-secondary` | `#A1A1AA` | Descriptions, metadata, axis labels |
-| Text Muted | `--text-muted` | `#71717A` | Placeholders, disabled labels |
+| Canvas background | `--bg-canvas` | `#0B1220` | Main viewport background |
+| Secondary background | `--bg-surface` | `#0F1928` | Panels, sidebar, modals |
+| Surface | `--bg-elevated` | `#111C2E` | Inputs, hover states, nested blocks |
+| Elevated surface | `--bg-raised` | `#172438` | Active rows, raised controls |
+| Subtle border | `--border-subtle` | `#26364A` | 1px panel and divider borders |
+| Strong border | `--border-strong` | `#3A4D64` | Hover borders, scrollbar thumb |
+| Primary teal | `--accent-primary` | `#2DD4BF` | Primary CTAs, active nav indicator, focus rings |
+| Primary teal hover | `--accent-primary-hover` | `#55E6C1` | Button hover states |
+| Mint accent | `--accent-teal` | `#55E6C1` | Citations, positive progress, selected markers |
+| Success / mastered | `--status-success` | `#55C99A` | Mastered topics, correct answers, completed jobs |
+| Warning / moderate | `--status-warning` | `#F4B860` | Moderate weakness, due today, not-uploaded badges |
+| Critical / error | `--status-danger` | `#F87171` | Critical weak topics, failed jobs, incorrect answers |
+| Text primary | `--text-primary` | `#F1F5F9` | Headings, primary content |
+| Text secondary | `--text-secondary` | `#94A3B8` | Descriptions, metadata, axis labels |
+| Text muted | `--text-muted` | `#7C8A9E` | Placeholders, labels (lifted for 4.5:1 contrast) |
+
+All tokens live in `frontend/src/styles/globals.css` and map to the Tailwind palette in `frontend/tailwind.config.ts`.
 
 ### 4.2 Typography & Layout Rules
-- **Font Families:** `Inter` (UI, lesson prose, quiz prompts) + `JetBrains Mono` (source page tags, numeric KPIs with `tabular-nums`, timestamps).
-- **Scale & Discipline:** Avoid oversized marketing hero headings inside app workspaces; page headers stay compact (`20px–24px` semibold), card padding stays tight (`16px–20px`), max 1px solid borders instead of heavy drop shadows or frosted glass blur.
-- **Anti-Bloat Rules:**
+- **Font families:** `Manrope` (headings), `Inter` (UI, prose, prompts), `JetBrains Mono` (metadata labels, numeric KPIs with `tabular-nums`, timestamps).
+- **Density and discipline:** Compact page headers (19–20px bold), small panels with 12–16px padding, one-pixel borders, 0.6–0.85rem radii, no decorative gradients or glass blur. Useful information appears in the first viewport instead of a large hero.
+- **Module compositions:** Dashboard = command center (metric strip, recent documents, recommendations, queue); Library = dense document manager with subject rail and inspector; Studio = editorial three-panel workspace; Tutor = focused conversation with context rail; Quizzes = builder plus saved-setup workspace; Analytics = KPI strip plus chart and breakdown panels; Weaknesses = diagnostic queue with distribution; Revision = stat strip, list/calendar; Settings = section index plus compact panels.
+- **Anti-bloat rules:**
   - Zero decorative buttons lacking live actions.
-  - Zero fake sparklines or placeholder analytics data.
-  - Subtle micro-transitions (`150ms ease-out`) only on interactive hover/expand states and skeleton loaders.
-  - Consistent responsive breakpoints: collapsible sidebar drawer below `lg` (`1024px`), stacked panes in Learning Studio on narrow screens.
+  - Zero fake sparklines, mastery scores, or placeholder analytics data.
+  - Every backend-only action is disabled with a written reason or states that nothing was sent.
+  - Subtle micro-transitions (150ms ease-out and a small page-mount rise) only; reduced-motion is respected.
+  - Responsive breakpoints: sidebar drawer below `lg` (1024px), single-column stacks and a scrolling tool strip on mobile; no horizontal page overflow at 390px.
+
+### 4.3 Prototype and backend availability
+
+The current build is **Phase 1 frontend only**. It uses the existing React + TypeScript + Vite + Tailwind + React Router + TanStack Query + React Hook Form + Zod + Recharts + Lucide stack, with PDF.js reserved for the future document viewer.
+
+| Availability | What it covers |
+| :--- | :--- |
+| **Implemented and working now** | All nine module layouts, navigation, forms and validation; subject create/edit/delete; local document selection, validation and metadata; document search/filter/sort and inspector; study notes/study guide; manual flashcards; revision scheduling/calendar/completion/reschedule/delete; saved quiz setups and settings; Dashboard counts and recommendations; Tutor mode/session context; filter and window controls in Analytics and Weaknesses; all fourteen intelligence-tool interfaces. |
+| **Implemented locally only (browser)** | `localStorage` keys under `skillforge.local.v1` (subjects, document metadata, study notes, flashcards, revision tasks, quiz drafts, preferences) and `sessionStorage` (`skillforge.session.tutor`). No file bytes, passwords or tokens are stored. Data is lost when site data is cleared. |
+| **Designed, backend-dependent** | Auth, permanent storage, file upload, text extraction/OCR, chapter/topic detection, chunking, embeddings, all AI generation, retrieval Q&A, passage explanation, comparison, practice questions, gap detection, tutor replies, quiz grading, mastery, analytics trends, automatic spaced review and weakness detection. |
+| **Not implemented** | Any backend service, FastAPI route, database migration, Supabase connection, AI provider call or document-processing pipeline. |

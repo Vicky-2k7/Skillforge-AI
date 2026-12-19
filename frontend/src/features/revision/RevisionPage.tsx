@@ -53,18 +53,18 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const REVIEW_STAGES = [
   {
-    label: "First pass",
-    detail: "A topic enters your plan after a lesson or an assessed quiz.",
+    label: "Manual checkpoint",
+    detail: "You add a review date now, and it appears in the list, calendar and dashboard.",
     icon: Sparkles,
   },
   {
     label: "Short interval",
-    detail: "You revisit the idea while the explanation is still fresh.",
+    detail: "Automatic short-interval reviews start after a lesson or assessed quiz exists.",
     icon: CalendarClock,
   },
   {
     label: "Longer interval",
-    detail: "The same topic returns after a wider gap to test recall.",
+    detail: "The same topic returns after a wider gap once real recall data is recorded.",
     icon: Repeat2,
   },
   {
@@ -133,7 +133,13 @@ export function RevisionPage() {
         onSuccess: () => {
           setDialogOpen(false);
           reset({ title: "", scheduledFor: values.scheduledFor });
-          setBucket(values.scheduledFor > today ? "upcoming" : values.scheduledFor === today ? "due_today" : "overdue");
+          setBucket(
+            values.scheduledFor > today
+              ? "upcoming"
+              : values.scheduledFor === today
+                ? "due_today"
+                : "overdue",
+          );
           toast({
             variant: "success",
             title: "Revision saved on this device",
@@ -186,10 +192,14 @@ export function RevisionPage() {
     return map;
   }, [tasks]);
 
-  const monthLabel = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(calendarMonth);
+  const monthLabel = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(
+    calendarMonth,
+  );
   const calendarDays = getMonthDays(calendarMonth);
   const monthPrefix = `${calendarMonth.getFullYear()}-${String(calendarMonth.getMonth() + 1).padStart(2, "0")}`;
-  const monthTaskCount = pendingTasks.filter((task) => task.scheduled_for.startsWith(monthPrefix)).length;
+  const monthTaskCount = pendingTasks.filter((task) =>
+    task.scheduled_for.startsWith(monthPrefix),
+  ).length;
 
   const openScheduleDialog = (date?: string) => {
     reset({ title: "", scheduledFor: date ?? today });
@@ -198,19 +208,31 @@ export function RevisionPage() {
 
   const bucketLabel = bucket === "due_today" ? "due today" : bucket;
 
+  const statCells = [
+    { label: "Due today", value: buckets.due_today.length, tone: "text-foreground" },
+    { label: "Overdue", value: buckets.overdue.length, tone: buckets.overdue.length > 0 ? "text-danger" : "text-foreground" },
+    { label: "Upcoming", value: buckets.upcoming.length, tone: "text-foreground" },
+    { label: "Completed", value: buckets.completed.length, tone: "text-foreground" },
+  ];
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Tabs value={view} onValueChange={(value) => setView(value as PlannerView)}>
-          <TabsList aria-label="Revision planner view">
-            <TabsTrigger value="list"><List aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />List</TabsTrigger>
-            <TabsTrigger value="calendar"><CalendarDays aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />Calendar</TabsTrigger>
-          </TabsList>
-        </Tabs>
+    <div className="space-y-4">
+      {/* Header */}
+      <section className="flex flex-col justify-between gap-3 border-b border-border pb-4 sm:flex-row sm:items-end">
+        <div className="min-w-0">
+          <p className="eyebrow">Recall and revision management</p>
+          <h2 className="mt-1 font-heading text-[20px] font-bold leading-tight text-foreground">
+            Revision planner
+          </h2>
+          <p className="mt-1 max-w-2xl text-[12px] text-foreground-secondary">
+            Schedule manual review checkpoints and track them on the list, calendar and dashboard.
+            Tasks are saved in this browser only.
+          </p>
+        </div>
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
-            <Button size="sm">
+            <Button size="sm" className="w-fit shrink-0">
               <Plus aria-hidden="true" className="h-4 w-4" />
               Schedule revision
             </Button>
@@ -219,8 +241,8 @@ export function RevisionPage() {
             <DialogHeader>
               <DialogTitle>Schedule a revision</DialogTitle>
               <DialogDescription>
-                Add a manual review checkpoint. It is saved in this browser only until revision
-                planning is connected.
+                Add a manual review checkpoint. It is saved in this browser only until automatic
+                revision planning is connected.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSubmit(onSchedule)} noValidate className="mt-2 space-y-3.5">
@@ -233,7 +255,11 @@ export function RevisionPage() {
                   aria-describedby={errors.title ? "rev-title-error" : undefined}
                   {...register("title")}
                 />
-                {errors.title ? <p id="rev-title-error" className="text-xs text-danger">{errors.title.message}</p> : null}
+                {errors.title ? (
+                  <p id="rev-title-error" className="text-xs text-danger">
+                    {errors.title.message}
+                  </p>
+                ) : null}
               </div>
 
               <div className="space-y-1.5">
@@ -246,7 +272,9 @@ export function RevisionPage() {
                   {...register("scheduledFor")}
                 />
                 {errors.scheduledFor ? (
-                  <p id="rev-date-error" className="text-xs text-danger">{errors.scheduledFor.message}</p>
+                  <p id="rev-date-error" className="text-xs text-danger">
+                    {errors.scheduledFor.message}
+                  </p>
                 ) : null}
               </div>
 
@@ -259,35 +287,77 @@ export function RevisionPage() {
             </form>
           </DialogContent>
         </Dialog>
+      </section>
+
+      {/* Stat strip */}
+      <section className="grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-surface sm:grid-cols-4">
+        {statCells.map((cell, index) => (
+          <div
+            key={cell.label}
+            className={cn(
+              "min-w-0 border-border px-4 py-3",
+              index > 0 && "border-l",
+              index >= 2 && "border-t sm:border-t-0",
+            )}
+          >
+            <p className="text-[10.5px] font-medium text-foreground-secondary">{cell.label}</p>
+            <p
+              className={cn(
+                "mt-2 font-heading text-[22px] font-bold leading-none tabular-nums",
+                cell.tone,
+              )}
+            >
+              {cell.value}
+            </p>
+          </div>
+        ))}
+      </section>
+
+      {/* View switch */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <Tabs value={view} onValueChange={(value) => setView(value as PlannerView)}>
+          <TabsList aria-label="Revision planner view">
+            <TabsTrigger value="list">
+              <List aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+              List
+            </TabsTrigger>
+            <TabsTrigger value="calendar">
+              <CalendarDays aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />
+              Calendar
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <span className="meta normal-case tracking-normal">
+          {pendingTasks.length} pending of {tasks.length} task{tasks.length === 1 ? "" : "s"} on this
+          device
+        </span>
       </div>
 
       <div
         className={cn(
-          "grid min-w-0 gap-5",
-          view === "list" && "xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,0.7fr)]",
+          "grid min-w-0 gap-4",
+          view === "list" && "xl:grid-cols-[minmax(0,1fr)_292px]",
         )}
       >
-        <section className="min-w-0 self-start overflow-hidden rounded-2xl border border-border bg-surface">
-          <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-4 sm:px-6">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border bg-elevated text-teal">
-                <CalendarClock aria-hidden="true" className="h-4 w-4" />
-              </span>
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.13em] text-foreground-muted">
-                  Spaced review
-                </p>
-                <h2 className="mt-0.5 font-heading text-[15px] font-bold text-foreground">Revision plan</h2>
-              </div>
-            </div>
-            <span className="text-[10px] font-medium text-foreground-muted">
-              {pendingTasks.length} pending
-            </span>
-          </header>
-
+        <section className="panel min-w-0 self-start overflow-hidden">
           {view === "list" ? (
             <>
-              <div className="flex flex-col gap-2 border-b border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-end sm:px-6">
+              <header className="panel-head px-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-elevated text-teal">
+                    <CalendarClock aria-hidden="true" className="h-3.5 w-3.5" />
+                  </span>
+                  <div>
+                    <p className="eyebrow">Manual scheduling</p>
+                    <h2 className="mt-0.5 font-heading text-[15px] font-bold text-foreground">
+                      Revision plan
+                    </h2>
+                  </div>
+                </div>
+                <span className="meta normal-case tracking-normal">{pendingTasks.length} pending</span>
+              </header>
+
+              <div className="flex flex-col gap-2 border-b border-border bg-canvas/30 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-end">
                 <Tabs value={bucket} onValueChange={(value) => setBucket(value as RevisionBucket)}>
                   <TabsList aria-label="Filter revision tasks">
                     <TabsTrigger value="due_today">Due today ({buckets.due_today.length})</TabsTrigger>
@@ -300,19 +370,24 @@ export function RevisionPage() {
 
               {visibleTasks.length === 0 ? (
                 <EmptyState
-                  className="min-h-0 border-0 bg-transparent px-4 py-11 sm:px-7"
-                  icon={<CalendarClock className="h-5 w-5" />}
+                  className="min-h-0 border-0 bg-transparent px-4 py-10 sm:px-7"
+                  icon={<CalendarClock className="h-4 w-4" />}
                   title={`No ${bucketLabel} revision tasks`}
                   description="Schedule a revision above, or add one from the calendar. Tasks stay in this browser only."
                   action={
-                    <Button type="button" variant="secondary" size="sm" onClick={() => openScheduleDialog()}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => openScheduleDialog()}
+                    >
                       <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                       Schedule revision
                     </Button>
                   }
                 />
               ) : (
-                <ul className="space-y-2 p-4 sm:p-5">
+                <ul className="space-y-2 p-3.5 sm:p-4">
                   {visibleTasks.map((task) => (
                     <li key={task.id}>
                       <RevisionTaskRow
@@ -345,10 +420,13 @@ export function RevisionPage() {
             </>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-3 px-5 py-4 sm:px-6">
+              <div className="flex items-center justify-between gap-3 px-4 py-3.5">
                 <div>
-                  <h3 className="font-heading text-[13px] font-bold text-foreground">{monthLabel}</h3>
-                  <p className="mt-0.5 text-[10px] text-foreground-muted">
+                  <p className="eyebrow">Month view</p>
+                  <h3 className="mt-0.5 font-heading text-[14px] font-bold text-foreground">
+                    {monthLabel}
+                  </h3>
+                  <p className="mt-0.5 text-[10.5px] text-foreground-muted">
                     {monthTaskCount} scheduled · select a day to add a revision
                   </p>
                 </div>
@@ -357,7 +435,7 @@ export function RevisionPage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="h-8 px-2 text-[10px]"
+                    className="h-8 px-2 text-[10.5px]"
                     onClick={() =>
                       setCalendarMonth(
                         new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1),
@@ -372,7 +450,11 @@ export function RevisionPage() {
                     size="icon"
                     className="h-8 w-8"
                     aria-label="Previous month"
-                    onClick={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() - 1, 1))}
+                    onClick={() =>
+                      setCalendarMonth(
+                        (current) => new Date(current.getFullYear(), current.getMonth() - 1, 1),
+                      )
+                    }
                   >
                     <ChevronLeft aria-hidden="true" className="h-4 w-4" />
                   </Button>
@@ -382,7 +464,11 @@ export function RevisionPage() {
                     size="icon"
                     className="h-8 w-8"
                     aria-label="Next month"
-                    onClick={() => setCalendarMonth((current) => new Date(current.getFullYear(), current.getMonth() + 1, 1))}
+                    onClick={() =>
+                      setCalendarMonth(
+                        (current) => new Date(current.getFullYear(), current.getMonth() + 1, 1),
+                      )
+                    }
                   >
                     <ChevronRight aria-hidden="true" className="h-4 w-4" />
                   </Button>
@@ -390,7 +476,10 @@ export function RevisionPage() {
               </div>
               <div className="grid grid-cols-7 border-y border-border bg-canvas/30">
                 {WEEKDAYS.map((day) => (
-                  <div key={day} className="px-1 py-2 text-center text-[9px] font-semibold uppercase tracking-wide text-foreground-muted sm:py-2.5 sm:text-[10px]">
+                  <div
+                    key={day}
+                    className="px-1 py-2 text-center font-mono text-[9px] font-semibold uppercase tracking-wide text-foreground-muted"
+                  >
                     {day}
                   </div>
                 ))}
@@ -401,13 +490,19 @@ export function RevisionPage() {
               >
                 {calendarDays.map((date, index) => {
                   if (!date) {
-                    return <div key={`empty-${index}`} className="min-h-[54px] bg-surface sm:min-h-[72px]" aria-hidden="true" />;
+                    return (
+                      <div
+                        key={`empty-${index}`}
+                        className="min-h-[58px] bg-surface sm:min-h-[80px]"
+                        aria-hidden="true"
+                      />
+                    );
                   }
                   const key = dateKey(date);
                   const isToday = key === today;
                   const dayTasks = tasksByDate.get(key) ?? [];
                   return (
-                    <div key={key} className="min-h-[54px] bg-surface p-1.5 sm:min-h-[72px] sm:p-2">
+                    <div key={key} className="min-h-[58px] bg-surface p-1.5 sm:min-h-[80px] sm:p-2">
                       <button
                         type="button"
                         onClick={() => openScheduleDialog(key)}
@@ -427,55 +522,66 @@ export function RevisionPage() {
                         {dayTasks.slice(0, 2).map((task) => (
                           <span
                             key={task.id}
-                            className="w-full truncate rounded bg-teal/15 px-1 py-0.5 text-[9px] leading-tight text-teal-soft"
+                            className="w-full truncate rounded border-l-2 border-teal/60 bg-teal/10 px-1 py-0.5 text-[9px] leading-tight text-teal-soft"
                             title={task.title}
                           >
                             {task.title}
                           </span>
                         ))}
                         {dayTasks.length > 2 ? (
-                          <span className="text-[9px] text-foreground-muted">+{dayTasks.length - 2} more</span>
+                          <span className="text-[9px] text-foreground-muted">
+                            +{dayTasks.length - 2} more
+                          </span>
                         ) : null}
                       </button>
                     </div>
                   );
                 })}
               </div>
-              <p className="px-5 py-3 text-[10px] text-foreground-muted sm:px-6">
-                Saved tasks appear on their scheduled day.
+              <p className="border-t border-border px-4 py-2.5 text-[10px] text-foreground-muted">
+                Saved tasks appear on their scheduled day. Completed tasks leave the calendar and stay
+                in the Completed list tab.
               </p>
             </>
           )}
         </section>
 
         {view === "list" ? (
-          <aside className="rounded-2xl border border-border bg-canvas/35 p-5 self-start sm:p-6">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground-muted">
-              Review rhythm
-            </p>
-            <h3 className="mt-1 font-heading text-[15px] font-bold text-foreground">How topics return</h3>
-            <ol className="mt-4 space-y-4">
+          <aside className="panel h-fit self-start overflow-hidden">
+            <div className="panel-head px-4">
+              <div>
+                <p className="eyebrow">Review rhythm</p>
+                <h3 className="mt-0.5 font-heading text-[13px] font-bold text-foreground">
+                  How revision will work
+                </h3>
+              </div>
+            </div>
+            <ol className="divide-y divide-border/70">
               {REVIEW_STAGES.map((stage, index) => {
                 const Icon = stage.icon;
                 return (
-                  <li key={stage.label} className="flex gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-elevated text-teal">
+                  <li key={stage.label} className="flex gap-2.5 px-4 py-2.5">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-elevated text-teal">
                       <Icon aria-hidden="true" className="h-3.5 w-3.5" />
                     </span>
                     <div className="min-w-0 pt-0.5">
                       <p className="text-[11px] font-semibold text-foreground">
-                        <span className="mr-1.5 font-mono text-[10px] text-foreground-muted">{index + 1}</span>
+                        <span className="mr-1.5 font-mono text-[10px] text-foreground-muted">
+                          {index + 1}
+                        </span>
                         {stage.label}
                       </p>
-                      <p className="mt-1 text-[10px] leading-relaxed text-foreground-secondary">{stage.detail}</p>
+                      <p className="mt-0.5 text-[10px] leading-relaxed text-foreground-secondary">
+                        {stage.detail}
+                      </p>
                     </div>
                   </li>
                 );
               })}
             </ol>
-            <p className="mt-5 border-t border-border pt-4 text-[10px] leading-relaxed text-foreground-muted">
-              Automatic review dates come from your own study activity once lessons and quizzes are
-              connected. Manual tasks are saved on this device only.
+            <p className="border-t border-border px-4 py-2.5 text-[10px] leading-relaxed text-foreground-muted">
+              Automatic review dates are not active. Every task here was scheduled manually and is
+              stored on this device only.
             </p>
           </aside>
         ) : null}
@@ -483,7 +589,8 @@ export function RevisionPage() {
 
       <p className="text-[10px] leading-relaxed text-foreground-muted">
         Revision planning is not connected to a server yet. Tasks are stored in this browser and are
-        lost if you clear site data. The spaced-review algorithm runs after Phase 8.
+        lost if you clear site data. Automatic spaced review runs after Phase 8; manual scheduling
+        works now.
       </p>
 
       <Dialog

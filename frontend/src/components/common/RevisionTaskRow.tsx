@@ -13,21 +13,38 @@ interface RevisionTaskRowProps {
 
 export function RevisionTaskRow({ task, onComplete, onReschedule, onDelete }: RevisionTaskRowProps) {
   return (
-    <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-surface p-4 transition-colors hover:border-border-strong sm:flex-row sm:items-center sm:p-5">
+    <div className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-surface px-3.5 py-3 transition-colors hover:border-border-strong sm:flex-row sm:items-center">
       <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="truncate font-heading text-sm font-bold text-foreground">{task.title}</span>
-          {task.is_overdue ? <Badge variant="danger">Overdue</Badge> : null}
-          {task.priority === 1 ? <Badge variant="warning">High Priority</Badge> : null}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="truncate font-heading text-[13px] font-bold text-foreground">
+            {task.title}
+          </span>
+          {task.is_overdue ? (
+            <Badge variant="danger" className="px-1.5 py-0.5 text-[9px]">
+              Overdue
+            </Badge>
+          ) : null}
+          {task.priority === 1 ? (
+            <Badge variant="warning" className="px-1.5 py-0.5 text-[9px]">
+              High priority
+            </Badge>
+          ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-foreground-secondary">
-          <span>Due {formatShortDate(task.scheduled_for)}</span>
-          <span>Interval: {task.interval_days}d</span>
-          <span>Ease: {task.ease_factor.toFixed(2)}</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10.5px] text-foreground-secondary">
+          <span className="font-mono">Due {formatShortDate(task.scheduled_for)}</span>
+          <span aria-hidden="true">·</span>
+          <span>
+            {task.rescheduled_count > 0
+              ? `Rescheduled ${task.rescheduled_count}×`
+              : "Manual review task"}
+          </span>
         </div>
+        {task.notes ? (
+          <p className="text-[10.5px] leading-relaxed text-foreground-muted">{task.notes}</p>
+        ) : null}
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5">
         {task.status === "pending" ? (
           <>
             {onReschedule ? (
@@ -52,7 +69,7 @@ export function RevisionTaskRow({ task, onComplete, onReschedule, onDelete }: Re
           <Button
             size="icon"
             variant="ghost"
-            className="h-8 w-8"
+            className="h-7 w-7"
             onClick={() => onDelete(task.id)}
             aria-label={`Delete revision ${task.title}`}
           >
