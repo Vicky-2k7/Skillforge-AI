@@ -8,7 +8,7 @@ SkillForge AI is a learning workspace for turning a learner's own study material
 
 The backend demonstrates Python API design, relational data modeling and document retrieval. Study material comes from users. The development seed script provides setup guidance and leaves learner histories and scores empty. Generated study aids should be checked against their source documents.
 
-AI-assisted development included the React and TypeScript interface, Supabase integration and document-processing libraries. Earlier commits also credit Codebuff. The connected-service verification limits below apply to these integrations.
+AI-assisted development included the React and TypeScript interface, Supabase integration and document-processing libraries. The connected-service verification limits below apply to these integrations.
 
 ## Implementation status
 
