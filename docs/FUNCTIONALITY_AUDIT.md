@@ -1,10 +1,10 @@
 # SkillForge AI — Functionality Audit
 
-**Phase:** 1 frontend prototype. No Phase 2 backend work was started.
+**Baseline:** This audit began as a Phase 1 local-mode review. Backend routes and connected-mode pages have since been added; this document does not claim to cover the live connected experience. The current route/control inventory and remaining gaps are in [`COMPLETION_TRACKER.md`](COMPLETION_TRACKER.md).
 **Scope:** every interactive control in all nine modules, the authentication screens and the shared shell — including the new document-intelligence workspace added in this revision.
 **Method:** source review of every page and shared component; automated interaction tests in `frontend/tests/unit/`; a scripted headless Edge run against the production build (`vite preview`); and a visual review of 1440 × 900 and 390 × 844 screenshots.
 
-The previous audit report was replaced by this one after re-testing. Where the earlier version described a control, the description below matches what the build does now.
+The classifications below describe the local-mode interaction audit only. A continuation browser review rendered 13 routes at 442px and 1440px with no horizontal overflow, and inventoried 256 control instances per viewport; every control has not been behavior-tested.
 
 ---
 
@@ -229,7 +229,9 @@ The exact A/C/D split shifts slightly with row counts; the important result is t
 
 ---
 
-## 5. What still needs backend development
+## 5. Backend requirements from the original local-mode baseline
+
+The following table records the dependencies identified by the original Phase 1 audit. Backend and connected-mode implementation has since been added, so this is a preserved requirements list rather than the current implementation status. Current code locations, local test evidence, and live-service gaps are tracked in [`COMPLETION_TRACKER.md`](COMPLETION_TRACKER.md).
 
 | Feature | Missing dependency | Phase |
 | :-- | :-- | :-- |

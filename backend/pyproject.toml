@@ -1,0 +1,16 @@
+[tool.ruff]
+target-version = "py312"
+extend-exclude = [".venv", ".pytest_cache", ".ruff_cache"]
+
+[tool.ruff.lint]
+extend-select = [
+    "B008", "B017", "BLE001", "FURB162", "FURB188", "FURB192", "I001",
+    "PLR1730", "RUF015", "RUF022", "RUF046", "RUF059", "RUF100",
+    "S110", "SIM102", "SIM114", "SIM117", "UP017", "UP035", "UP041",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# FastAPI declares dependencies as default values by design; these are not mutable state.
+"app/api/*.py" = ["B008"]
+"app/api/routes/*.py" = ["B008"]
+"tests/conftest.py" = ["B008"]

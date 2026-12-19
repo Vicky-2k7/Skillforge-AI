@@ -2,8 +2,10 @@ import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { z } from "zod";
+import { appConfig } from "@/app/config";
+import { useAuth } from "@/app/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +22,12 @@ type LoginValues = z.infer<typeof loginSchema>;
 
 export function LoginPage() {
   const { toast } = useToast();
+  const { signIn } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
     register,
@@ -31,12 +38,26 @@ export function LoginPage() {
     defaultValues: { email: "", password: "" },
   });
 
-  const onSubmit = (values: LoginValues) => {
-    toast({
-      variant: "warning",
-      title: "No account was signed in",
-      description: `The email and password format for ${values.email} is valid, but authentication is not connected yet.`,
-    });
+  const onSubmit = async (values: LoginValues) => {
+    if (!appConfig.isAuthConfigured) {
+      toast({
+        variant: "warning",
+        title: "No account was signed in",
+        description: `The email and password format for ${values.email} is valid, but authentication is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to connect it.`,
+      });
+      return;
+    }
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await signIn(values.email, values.password);
+      const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+      navigate(from && from !== "/login" ? from : "/dashboard", { replace: true });
+    } catch (error) {
+      setSubmitError(error instanceof Error ? error.message : "Sign in failed. Try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -45,7 +66,7 @@ export function LoginPage() {
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-base">Sign in to SkillForge AI</CardTitle>
           <Badge variant="secondary" className="font-mono">
-            Phase 2 Auth
+            {appConfig.isAuthConfigured ? "Supabase Auth" : "Local mode"}
           </Badge>
         </div>
         <CardDescription>
@@ -64,6 +85,7 @@ export function LoginPage() {
                 type="email"
                 placeholder="you@university.edu"
                 className="pl-9"
+                autoComplete="email"
                 {...register("email")}
               />
             </div>
@@ -89,6 +111,7 @@ export function LoginPage() {
                 type={showPassword ? "text" : "password"}
                 placeholder="Minimum 8 characters"
                 className="pl-9 pr-9"
+                autoComplete="current-password"
                 {...register("password")}
               />
               <button
@@ -105,11 +128,22 @@ export function LoginPage() {
             ) : null}
           </div>
 
-          <Button type="submit" className="w-full">
-            Sign In
+          {submitError ? (
+            <div
+              role="alert"
+              className="rounded-lg border border-danger/25 bg-danger/5 px-3.5 py-2.5 text-xs leading-relaxed text-danger"
+            >
+              {submitError}
+            </div>
+          ) : null}
+
+          <Button type="submit" className="w-full" disabled={submitting}>
+            {submitting ? "Signing in…" : "Sign In"}
           </Button>
           <p className="text-center text-[10px] leading-relaxed text-foreground-muted">
-            Accounts are not connected yet. This form checks your input only; no account is signed in.
+            {appConfig.isAuthConfigured
+              ? "Your session is kept in this browser and refreshed automatically."
+              : "Authentication is not configured. This form checks your input only; no account is signed in."}
           </p>
         </form>
 

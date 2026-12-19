@@ -1,19 +1,19 @@
 # SkillForge AI — Repository Structure Review
 
-**Review Status:** Phase 0 + Phase 1 Complete (`[CREATED]` vs `[PLANNED]`)  
-**Workspace Root:** `C:\Users\vigne\.gemini\antigravity\scratch\skillforge-ai`  
-**Git Status:** Local Git repository initialized (`git init`); **no GitHub remote created**.
+**Review Status:** Historical Phase 0/1 baseline; current tree includes later backend and connected-frontend implementation.
+**Workspace Root:** shared SkillForge AI worktree
+**Git Status:** Branch `main` tracks `origin/main`; current worktree contains uncommitted changes.
 
 ---
 
-## 1. Complete Folder & File Tree (Created vs. Planned)
+## 1. Initial Folder & File Tree (Created vs. Planned at the original baseline)
 
 Legend:
 - **`[CREATED]`** — File or artifact exists on disk; its implementation status is described separately.
 - **`[PLACEHOLDER]`** — Structural stub or `.gitkeep`; it is not a functional implementation.
 - **`[PLANNED - Phase N]`** — Not yet created; scheduled for implementation in Phase `N`.
 
-**Current backend status:** Phase 2 has not started. `backend/app/main.py` is the only Python source file and contains a placeholder docstring. The API, core, database, models, schemas, repositories, services, worker, and backend test directories contain 18 `.gitkeep` placeholders; none has a functional implementation. `backend/pyproject.toml` and `backend/Dockerfile` are planned and are not present. The backend directory descriptions below document the target architecture.
+**Current backend status:** FastAPI routes, core configuration/security, repositories, schemas, AI/document services, worker, tests, requirements, and `backend/Dockerfile` are present. These are locally tested with deterministic fakes; live database, storage, AI, and deployment verification remain pending. The tree and role descriptions below preserve the initial target layout and may not enumerate every later file.
 
 ```text
 skillforge-ai/
@@ -28,7 +28,7 @@ skillforge-ai/
 │   ├── ARCHITECTURE.md                           [CREATED] Layer overview, components, dependencies, topology
 │   ├── ARCHITECTURE_AND_SECURITY.md              [CREATED] E2E flows, RAG, security controls, risks & open decisions
 │   ├── REPOSITORY_STRUCTURE.md                   [CREATED] This document (created vs planned audit)
-│   ├── DATABASE.md                               [CREATED] Full 20-table schema including `quiz_question_answers`, ER diagram, RLS, storage & jobs
+│   ├── DATABASE.md                               [CREATED] Initial 20-table schema plus five intelligence/worker tables and private Storage policy
 │   ├── API.md                                    [CREATED] Full /api/v1/ contracts & FE-BE communication
 │   ├── AI_SYSTEM.md                              [CREATED] AI interfaces, 13-step RAG, Tutor, Quiz, Mastery, SM-2
 │   ├── SECURITY.md                               [CREATED] Auth, RLS, storage, validation, quotas, redaction
@@ -74,7 +74,7 @@ skillforge-ai/
 │   │   │   ├── revision/                         [CREATED] RevisionPage (bucket tabs + Zod Schedule Dialog)
 │   │   │   └── settings/                         [CREATED] SettingsPage (Zod Profile & Learning Preferences forms)
 │   │   ├── hooks/                                [CREATED] useDebounce, useMediaQuery, useToast
-│   │   ├── services/                             [CREATED] apiClient.ts fetch scaffold; Supabase session/JWT integration is planned for Phase 2
+│   │   ├── services/                             [CREATED] API client, Supabase REST auth, and feature API services
 │   │   ├── styles/                               [CREATED] globals.css, CSS custom properties
 │   │   ├── types/                                [CREATED] domain.ts TypeScript interfaces
 │   │   └── utils/                                [CREATED] cn.ts, formatters.ts, fileValidation.ts
@@ -143,8 +143,8 @@ The backend rows below describe planned responsibilities; the corresponding modu
 
 | Category | Status Today | Count / Scope |
 | :--- | :--- | :--- |
-| **Documentation (`docs/`, `README.md`)** | **Created** | 11 Markdown files (`README.md` + 10 files in `docs/`) |
-| **Root Configs (`.env.example`, `.gitignore`, `docker-compose.yml`)** | **Created** | 3 files; `docker-compose.yml` is a blueprint that still references the missing backend Dockerfile and worker module |
-| **Database SQL (`supabase/migrations/0001_initial_schema.sql`, `seed.sql`)** | **Created on disk (Not yet executed)** | Full 20-table schema (incl. `quiz_question_answers`), composite FKs, indexes, RPC & RLS written; no Supabase instance connected yet |
-| **Backend Application Code (`backend/`)** | **Scaffold only** | `backend/app/main.py` docstring placeholder + 18 `.gitkeep` placeholders; no functional routes, dependencies, database layer, services, or worker; implementation planned Phases 2–9 |
-| **Frontend Application Code (`frontend/`)** | **Phase 1 Foundation Built & Tested** | 68 TypeScript/React/UI/config/test files implemented; `tsc --noEmit`, 12 Vitest tests, and `vite build` pass; `tests/e2e/` planned Phase 10 |
+| **Documentation (`docs/`, `README.md`)** | **Present** | Current status tracker is maintained; some legacy architecture and audit documents still require reconciliation |
+| **Root Configs (`.env.example`, `.gitignore`, `docker-compose.yml`)** | **Present** | Compose references the backend Dockerfile and worker; Docker engine is unavailable for validation |
+| **Database SQL (`supabase/migrations/`, `seed.sql`)** | **Created on disk (Not yet executed)** | 25 tables across migrations 0001/0002; migration 0003 provisions the private Storage bucket and owner-folder policy. SQL remains unapplied because no Supabase instance is connected |
+| **Backend Application Code (`backend/`)** | **Implemented locally; external verification pending** | FastAPI routes, security/auth, repositories, document/AI services, worker, and fake-backed tests exist; database, storage, provider, and Docker behavior are unverified |
+| **Frontend Application Code (`frontend/`)** | **Foundation and connected routes present** | Typecheck, 32 frontend tests, and production build pass; live backend flows remain unverified |

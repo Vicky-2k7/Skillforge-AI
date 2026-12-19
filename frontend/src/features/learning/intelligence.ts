@@ -18,6 +18,7 @@ import {
 
 export type IntelligenceToolId =
   | "summary"
+  | "chapter-summary"
   | "keywords"
   | "glossary"
   | "formulas"

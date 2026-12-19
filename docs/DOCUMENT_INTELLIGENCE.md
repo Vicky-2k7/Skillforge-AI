@@ -1,6 +1,6 @@
 # SkillForge AI — Document Intelligence Architecture
 
-**Status:** Phase 1 frontend design and local prototype. No document pipeline, AI provider, or backend exists yet. Every tool states what it needs and never shows generated content.
+**Implementation status (2026-12-17):** Backend document services and connected-mode Studio routes exist. External storage, database, OCR, and AI provider flows have not been verified live. See [`COMPLETION_TRACKER.md`](COMPLETION_TRACKER.md) for current evidence; the requirements and design below remain the acceptance contract.
 
 This document describes how SkillForge AI turns one processed document into many learning tools **without reprocessing the document for each tool**. It is a design contract for Phase 4–8 backend work. It does not describe code that runs today.
 
@@ -138,5 +138,5 @@ Reliability rules stay the same as the rest of the backend: usage rows in `ai_us
 | :--- | :--- |
 | **Implemented and working now** | 14-tool workspace navigation, source selection, per-document study notes/guide, manual flashcards (create, reveal, edit, delete), URL deep links, collapsible panels, all tool controls, honest disabled states. |
 | **Implemented locally only** | Study notes, study guide draft, flashcards, mock pipeline indicators. |
-| **Designed, backend-dependent** | All extraction and generation, retrieval Q&A, passage explanation, comparison, practice generation, gaps, shared knowledge storage, analysis API. |
-| **Not implemented (by design)** | Document upload, OCR, extraction, embeddings, AI calls, new database tables, migrations. |
+| **Implemented in code; awaiting external verification** | Document validation and processing, extraction/chunking/embedding services, retrieval, generation routes, comparisons, practice and measured knowledge gaps; real service behavior remains unverified. |
+| **Not verified against live services** | Real Storage, OCR on scanned files, embeddings, AI calls, migrations, and persistent knowledge storage require configured services and test documents. |

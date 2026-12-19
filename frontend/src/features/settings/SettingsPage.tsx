@@ -40,7 +40,7 @@ const settingsSchema = z.object({
     .regex(/^[A-Za-z_]+(\/[A-Za-z_+\-0-9]+)*$/, "Use an IANA name such as UTC or Asia/Kolkata."),
   defaultExplanationDepth: z.enum(["beginner", "intermediate", "advanced", "exam_focused"]),
   preferredQuizDifficulty: z.enum(["adaptive", "easy", "medium", "hard"]),
-  dailyStudyGoalMinutes: z.coerce
+  dailyStudyGoalMinutes: z
     .number()
     .int("Use a whole number of minutes.")
     .min(5, "Minimum daily goal is 5 minutes.")
@@ -339,7 +339,7 @@ export function SettingsPage() {
                       aria-describedby={
                         errors.dailyStudyGoalMinutes ? "settings-goal-error" : "settings-goal-help"
                       }
-                      {...register("dailyStudyGoalMinutes")}
+                  {...register("dailyStudyGoalMinutes", { valueAsNumber: true })}
                     />
                     <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-foreground-muted">
                       minutes

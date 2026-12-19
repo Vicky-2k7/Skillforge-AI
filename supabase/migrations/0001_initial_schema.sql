@@ -194,6 +194,7 @@ CREATE TABLE public.document_chunks (
     embedding vector(1536) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (document_id, chunk_index),
+    UNIQUE (user_id, document_id, id),
     FOREIGN KEY (user_id, subject_id, document_id)
         REFERENCES public.documents(user_id, subject_id, id) ON DELETE CASCADE,
     FOREIGN KEY (user_id, document_id, chapter_id)

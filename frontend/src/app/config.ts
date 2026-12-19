@@ -12,6 +12,8 @@ const parsed = envSchema.safeParse(import.meta.env);
 export const appConfig = parsed.success
   ? {
       ...parsed.data,
+      // Remote mode needs the Supabase project URL and public anon key.
+      isAuthConfigured: Boolean(parsed.data.VITE_SUPABASE_URL && parsed.data.VITE_SUPABASE_ANON_KEY),
       isBackendConfigured: Boolean(parsed.data.VITE_SUPABASE_URL && parsed.data.VITE_SUPABASE_ANON_KEY),
     }
   : {
@@ -19,5 +21,6 @@ export const appConfig = parsed.success
       VITE_API_BASE_URL: "http://localhost:8000/api/v1",
       VITE_SUPABASE_URL: "",
       VITE_SUPABASE_ANON_KEY: "",
+      isAuthConfigured: false,
       isBackendConfigured: false,
     };

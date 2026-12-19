@@ -9,10 +9,12 @@ import {
   LayoutDashboard,
   ListChecks,
   LogIn,
+  LogOut,
   Settings,
   X,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import { useAuth } from "@/app/auth";
 import { BrandMark } from "@/components/brand/BrandMark";
 import { useDocuments, useRevisionTasks } from "@/hooks/useWorkspaceStore";
 import { cn } from "@/utils/cn";
@@ -51,6 +53,7 @@ function todayKey() {
 function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { data: documents } = useDocuments();
   const { data: tasks } = useRevisionTasks();
+  const { status: authStatus, session, signOut } = useAuth();
   const today = todayKey();
   const dueRevisions = tasks.filter(
     (task) => task.status === "pending" && task.scheduled_for <= today,
@@ -139,25 +142,52 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       <div className="shrink-0 border-t border-border p-2.5">
-        <div className="mb-2 rounded-lg border border-border bg-canvas/60 px-2.5 py-2">
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
-            <span className="h-1.5 w-1.5 rounded-full bg-teal" aria-hidden="true" />
-            Local workspace
-          </p>
-          <p className="mt-0.5 text-[10px] leading-relaxed text-foreground-muted">
-            {documents.length === 0
-              ? "No documents on this device yet."
-              : `${documents.length} document${documents.length === 1 ? "" : "s"} stored on this device.`}
-          </p>
-        </div>
-        <NavLink
-          to="/login"
-          onClick={onNavigate}
-          className="flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[11.5px] font-medium text-foreground-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-        >
-          <LogIn aria-hidden="true" className="h-3.5 w-3.5 text-foreground-muted" />
-          <span>Sign in or create account</span>
-        </NavLink>
+        {authStatus === "authenticated" && session ? (
+          <>
+            <div className="mb-2 rounded-lg border border-border bg-canvas/60 px-2.5 py-2">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-teal" aria-hidden="true" />
+                Signed in
+              </p>
+              <p className="mt-0.5 truncate text-[10px] leading-relaxed text-foreground-muted">
+                {session.user.email ?? "Account session active"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onNavigate?.();
+                void signOut();
+              }}
+              className="flex min-h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-[11.5px] font-medium text-foreground-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <LogOut aria-hidden="true" className="h-3.5 w-3.5 text-foreground-muted" />
+              <span>Sign out</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="mb-2 rounded-lg border border-border bg-canvas/60 px-2.5 py-2">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-teal" aria-hidden="true" />
+                Local workspace
+              </p>
+              <p className="mt-0.5 text-[10px] leading-relaxed text-foreground-muted">
+                {documents.length === 0
+                  ? "No documents on this device yet."
+                  : `${documents.length} document${documents.length === 1 ? "" : "s"} stored on this device.`}
+              </p>
+            </div>
+            <NavLink
+              to="/login"
+              onClick={onNavigate}
+              className="flex min-h-8 items-center gap-2.5 rounded-lg px-2.5 text-[11.5px] font-medium text-foreground-secondary transition-colors hover:bg-elevated hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <LogIn aria-hidden="true" className="h-3.5 w-3.5 text-foreground-muted" />
+              <span>Sign in or create account</span>
+            </NavLink>
+          </>
+        )}
       </div>
     </div>
   );

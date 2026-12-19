@@ -2,7 +2,7 @@
 
 > **Review Companions:** See [`REPOSITORY_STRUCTURE.md`](REPOSITORY_STRUCTURE.md) for the complete Created vs. Planned file audit, and [`ARCHITECTURE_AND_SECURITY.md`](ARCHITECTURE_AND_SECURITY.md) for E2E sequence flows, open architectural decisions, contradictions, and technical risks.
 
-**Implementation status:** This document describes the target architecture. Phase 1 provides the frontend UI foundation; backend modules remain scaffolding, with only `backend/app/main.py` (a docstring placeholder) and `.gitkeep` directories present. No backend API, database access, domain services, AI providers, or worker are functional. The SQL migration defines 20 tables, including backend-only `quiz_question_answers`, and has not been applied.
+**Implementation status (2026-12-17):** This document describes the target architecture. Backend API, auth, database repositories, document services, AI provider adapters, worker, and connected frontend routes are now present in the worktree. Live Supabase/PostgreSQL/Storage/AI and production behavior remain unverified; SQL migrations have not been applied in this environment. See [`COMPLETION_TRACKER.md`](COMPLETION_TRACKER.md).
 
 ## 1. Architectural Principles
 
@@ -67,7 +67,7 @@ skillforge-ai/
 │       ├── integration/
 │       └── ai_grounding/
 ├── supabase/
-│   ├── migrations/               # Proposed 20-table SQL schema (incl. quiz_question_answers), pgvector, indexes, RLS; not applied
+│   ├── migrations/               # 25-table schema, pgvector, indexes, RLS, and private Storage policy (not applied)
 │   └── seed.sql                  # Idempotent development seed template (SQL file)
 ├── docs/                         # Master architecture & operational documentation
 ├── .env.example
@@ -99,7 +99,7 @@ skillforge-ai/
 ┌───────────────────────────────┐      └──────┬───────────────┬────────┘
 │       Supabase Storage        │◄────────────┘               │
 │  Private Bucket:              │                             │ SQL / pgvector
-│  study-materials (Signed URL) │◄───────────┐                ▼
+│  study-materials (Private)    │◄───────────┐                ▼
 └───────────────────────────────┘            │     ┌───────────────────┐
                                              │     │   Supabase Cloud  │
 ┌───────────────────────────────┐            │     │   PostgreSQL 15+  │
@@ -125,7 +125,7 @@ skillforge-ai/
 - `components/ui/`: `shadcn/ui` primitives styled with the Midnight Teal CSS tokens in `styles/globals.css` (`#0B1220` canvas, `#0F1928` surface, `#2DD4BF` primary, `#55E6C1` mint).
 - `components/common/`: Reusable domain components shared across multiple features.
 - `features/*/`: Self-contained vertical modules containing feature pages, feature-specific components, TanStack Query hooks (`useDocuments.ts`, `useTutorChat.ts`), and Zod schemas.
-- `services/`: The current `apiClient.ts` is a fetch scaffold with an optional token-provider hook and structured error handling. Supabase session integration, automatic JWT attachment, 401 refresh/retry, and authenticated feature requests are Phase 2 work; resource API modules and SSE support are planned, not implemented.
+- `services/`: `apiClient.ts`, `supabaseAuth.ts`, and `backendApi.ts` provide authenticated requests, token refresh/retry, and feature API calls. Streaming SSE remains a contract item and is not verified as implemented.
 - `types/`: Domain interfaces matching `/api/v1/` JSON schemas (`UserProfile`, `Subject`, `DocumentItem`, `Topic`, `Lesson`, `TutorSession`, `QuizSet`, `TopicMastery`, `RevisionTask`).
 
 ### 4.2 Reusable Component Inventory
@@ -239,7 +239,7 @@ Every dependency aligns with the approved technology stack—no extraneous frame
 | `pydantic`, `pydantic-settings` | Validation & Config | Strict request/response/AI structured schemas & `.env` validation |
 | `sqlalchemy[asyncio]`, `asyncpg` | Database | Async PostgreSQL ORM & pooled driver |
 | `pgvector` | Vector Driver | SQLAlchemy/asyncpg support for `vector(1536)` similarity queries |
-| `supabase` | Cloud SDK | Server-side Supabase Storage (private uploads & signed URLs) and Admin Auth helpers |
+| `supabase` | Cloud SDK | Server-side Supabase Storage (private uploads, authenticated file proxy, optional signed URLs) and Admin Auth helpers |
 | `pyjwt[crypto]`, `httpx` | Security & HTTP | Supabase JWKS/HS256 JWT verification & async HTTP client |
 | `google-genai` | AI Provider | Official Gemini API SDK (chat, structured outputs, embeddings, multimodal OCR fallback) |
 | `openai` | AI Provider | Official OpenAI API SDK (chat, structured outputs, embeddings) |
