@@ -4,6 +4,12 @@
 
 SkillForge AI is a learning workspace for turning a learner's own study material into grounded summaries, concepts, study guides, flashcards, questions, tutoring, assessments, analytics, and revision plans. The product supports PDF, PPTX, and DOCX ingestion through a TypeScript frontend and a Python API/worker, with PostgreSQL/Supabase and Gemini or OpenAI for connected operation.
 
+## Project scope and development
+
+The backend demonstrates Python API design, relational data modeling and document retrieval. Study material comes from users. The development seed script provides setup guidance and leaves learner histories and scores empty. Generated study aids should be checked against their source documents.
+
+AI-assisted development included the React and TypeScript interface, Supabase integration and document-processing libraries. Earlier commits also credit Codebuff. The connected-service verification limits below apply to these integrations.
+
 ## Implementation status
 
 The repository contains the frontend, FastAPI services, document worker, SQL migrations, and connected-mode screens for the nine product modules and 14 document-intelligence tools. The frontend and backend have local automated coverage, but connected operation is **not verified end-to-end** in this checkout: Supabase, PostgreSQL, private Storage, and AI credentials are not configured. Without those services, the frontend runs in honest local mode and AI/document actions that require backend data remain unavailable.
@@ -45,10 +51,10 @@ docker-compose.yml        Local API, worker, and optional frontend orchestration
 Prerequisites: Node.js 22.13+, Python 3.11+, and pip. The combined [`.env.example`](.env.example) is a reference, not a ready-to-run configuration.
 
 1. Configure backend values in a root `.env` or `backend/.env`. Set `DATABASE_URL`, Supabase URL and backend keys, CORS origins, and at least one server-side AI key. Migration 0003 provisions the private `study-materials` Storage bucket and owner policy. Never place service-role or AI keys in the frontend.
-2. Create `frontend/.env.local` with only these public browser settings:
+2. Create `frontend/.env.local` with these public browser settings. Replace `<local API origin>` with the origin printed by Uvicorn, without a trailing slash.
 
    ```dotenv
-   VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1
+   VITE_API_BASE_URL=<local API origin>/api/v1
    VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
    VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
    ```
